@@ -27,7 +27,7 @@
 | (h) | Argon2id 저사양 실기기 시간과 메모리 | BLOCKED | 실기기 필요 |
 | (h) | 8자리 숫자 전체 탐색 추정 | NOT TESTED | PC 참고값만 있음: 64MiB, 3회에서 추측 1번에 184ms(이 PC의 JVM, 코어 1개). 1억 번이면 코어 1개로 약 212일. 공격자의 최적화된 구현과 병렬 장비는 이보다 훨씬 빠르다고 보아야 함 |
 | (i) | Compose의 IME 플래그, 접근성 민감 표시 | NOT TESTED | Compose 화면 작성 전 |
-| (j) | 병합 Manifest에 INTERNET 없음 | PASS | 디버그와 릴리스 APK 모두 권한 0개, exported는 런처 Activity 하나, allowBackup=false, 릴리스는 debuggable 아님 |
+| (j) | 병합 Manifest에 INTERNET 없음 | PASS | 커밋 `a7dc35c`에서 재검사. INTERNET과 ACCESS_NETWORK_STATE 없음. 권한은 USE_BIOMETRIC, USE_FINGERPRINT(androidx.biometric), 앱 전용 내부 권한 하나뿐. 릴리스의 exported는 런처 Activity 하나(AndroidX가 넣는 exported 프로필 설치 수신기는 제거함), allowBackup=false, 릴리스는 debuggable 아님. 디버그 빌드에만 기술 검증 화면이 추가로 exported |
 | (j) | 기기 이전 차단(Smart Switch) | BLOCKED | 갤럭시 2대 필요 |
 | (k) | 검사 숫자와 44자리 입력 사용성 | NOT TESTED | ADR-012로 연기. 형식과 검사 숫자 로직은 `PolicyTest`로 확인 |
 
