@@ -38,6 +38,7 @@ dependencies {
     implementation("org.bouncycastle:bcprov-jdk18on:1.87")
     implementation("app.keemobile:kotpass:0.13.0")
     implementation("com.squareup.okio:okio:3.15.0")
+    implementation("androidx.biometric:biometric:1.4.0")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation(kotlin("test-junit"))
