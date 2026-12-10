@@ -14,6 +14,21 @@
         android:supportsRtl="true"
         tools:targetApi="31">
 
+        <!-- The only exported component is the launcher activity. AndroidX pulls in an exported
+             profile-installer receiver (guarded by the DUMP permission); it is not needed. -->
+        <receiver
+            android:name="androidx.profileinstaller.ProfileInstallReceiver"
+            tools:node="remove" />
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            android:exported="false"
+            tools:node="merge">
+            <meta-data
+                android:name="androidx.profileinstaller.ProfileInstallerInitializer"
+                tools:node="remove" />
+        </provider>
+
         <activity
             android:name=".ui.MainActivity"
             android:exported="true">
