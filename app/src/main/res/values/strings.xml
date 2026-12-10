@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">금고냥</string>
+    <string name="techcheck_placeholder">기술 검증용 빌드입니다. 아직 사용할 수 없습니다.</string>
+</resources>
