@@ -1,0 +1,22 @@
+# Build
+.gradle/
+build/
+**/build/
+local.properties
+.kotlin/
+
+# IDE
+.idea/
+*.iml
+
+# Signing material and secrets never belong in this repository (see section 7.2 of the master instruction)
+*.jks
+*.keystore
+*.p12
+keystore.properties
+signing.properties
+
+# Vault and backup files produced by tests or manual checks
+*.kdbx
+*.pvmvault
+/evidence/
