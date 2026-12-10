@@ -70,7 +70,48 @@ ADR-001부터 ADR-008은 2026-12-10 읽기 전용 검토에서 찾은 명세상 
 ## ADR-011 의존성
 - 상태: 4.1 검증 중 (2026-12-10, 핵냥이 여섯 묶음 승인)
 - 승인된 묶음: Gradle과 Wrapper, Kotlin, Bouncy Castle `bcprov-jdk18on`, Kotpass와 전이 의존성 Okio, JUnit과 kotlin-test, Android Gradle Plugin과 AndroidX(Core, Activity, Compose, Biometric).
-- 고정한 정확한 버전과 검증 결과는 빌드 구성이 생기면 여기에 추가한다. 이 목록 밖의 의존성은 다시 승인받는다.
+- 이 목록 밖의 의존성은 다시 승인받는다.
+- 고정한 버전 (2026-12-11, 공식 저장소 기준 최신 안정판):
+
+| 의존성 | 버전 | 출처 | 비고 |
+|---|---|---|---|
+| Gradle | 9.9.4 | services.gradle.org | 배포본 SHA-256 `b2e94884…de9f9b`를 Wrapper 설정에 고정 |
+| Android Gradle Plugin | 9.5.3 | Google Maven | 내장 Kotlin(KGP 2.2.10) 사용 |
+| compileSdk, targetSdk | 37 | Android SDK | build-tools 36.0.0 |
+| Bouncy Castle `bcprov-jdk18on` | 1.87 | Maven Central | Argon2id, HKDF |
+| Kotpass `app.keemobile:kotpass` | 0.13.0 | Maven Central | MIT. ADR-013 참고 |
+| Okio | 3.15.0 | Maven Central | Kotpass의 전이 의존성 |
+| JUnit, kotlin-test | 4.13.2, KGP와 같은 버전 | Maven Central | 테스트 전용 |
+
+- 아직 하지 않은 것: Gradle 의존성 검증 메타데이터(`verification-metadata.xml`), SBOM, CVE 검사, AndroidX(Compose, Biometric) 버전 고정. 본 개발 전에 처리한다.
 
 ## ADR-012 44자리 사용성 테스트(5.2 k) 연기
 - 상태: 확정 (2026-12-10, 핵냥). 앱 화면이 나온 뒤 가상 카드로 진행한다. 그때까지 (k)는 NOT TESTED다. 본인 외 사용자에게 주기 전에는 끝내야 한다.
+
+## ADR-013 Kotpass 사용 방식과 보완
+- 상태: 4.1 검증 중 (2026-12-11, Claude 조사. 채택 여부는 4.1 결과 보고 때 핵냥 승인)
+- 검증 증거: Kotpass 0.13.0 JAR 분석, `KdbxBackupTest`, `KeePassXcEditedFileTest`, `scripts/interop-keepassxc.ps1`.
+- 확인한 사실:
+  1. Kotpass는 Argon2, ChaCha20, Twofish, Salsa20, Blake2b를 라이브러리 안에 자체 구현으로 갖고 있다. AES는 플랫폼의 `javax.crypto`를 쓴다.
+  2. KDF와 암호는 `KdfProvider`, `CipherProvider`로 바꿔 끼울 수 있다.
+  3. XML은 플랫폼의 `DocumentBuilderFactory`를 보안 설정 없이 쓴다.
+  4. 블록 HMAC 가운데 끝(길이 0) 블록의 HMAC을 확인하지 않는다. 끝 블록의 HMAC 32바이트를 어떻게 바꿔도 파일이 열린다.
+  5. `kotlin-xml-builder`와 `commons-lang3` 일부를 JAR 안에 포함한다(둘 다 Apache-2.0). 고지 문서에 반영해야 한다.
+- 결정:
+  1. Argon2는 Kotpass 구현이 아니라 Bouncy Castle로 계산한다(`KdfProvider` 교체). 백업 암호는 AES-256만 쓴다. 그래서 Kotpass의 자체 암호 구현은 금고냥의 경로에 들어오지 않는다. "검증된 암호 라이브러리만 사용" 최저선을 지키기 위해서다.
+  2. KDF 비용 상한을 `KdfProvider` 안에서, 계산 전에 확인한다.
+  3. 복호화된 XML에 `<!DOCTYPE`이나 `<!ENTITY`가 있으면 파서에 넘기기 전에 거부한다. 펼친 크기도 제한한다.
+  4. 블록 체인 전체의 HMAC과 끝 뒤 여분 바이트를 금고냥이 직접 다시 확인한다.
+- 남는 위험: Kotpass의 형식 처리 코드 자체의 미발견 결함. 유지 상태와 CVE는 릴리스마다 확인한다.
+- 4번은 Kotpass 쪽에 알릴 만한 내용이다. 외부에 알리는 일은 핵냥 승인 후에 한다.
+
+## ADR-014 금고 파일 꼬리표 SHA-256
+- 상태: 4.1 검증 중 (2026-12-11, Claude 판단)
+- 문제: 지시서 3.5는 시작 시 현재본이 손상됐으면 직전 정상본으로 열라고 한다. 그런데 AEAD 인증은 키가 있어야 하므로 잠금 해제 전에는 손상을 알 수 없다. 또 슬롯 영역이 손상되면 "비밀번호가 틀림"과 구별되지 않는다.
+- 결정: 파일 끝에 앞 전체의 SHA-256 32바이트를 붙인다. 우연한 손상(잘림, 비트 오류)을 잠금 해제 전에 잡는 용도다. 보안 장치가 아니며, 고의 변조는 기존대로 AEAD 태그가 잡는다(둘 다 테스트로 확인).
+- 영향: 틀린 비밀번호는 손상으로 취급하지 않는다. 키 변경이 중간에 끊겨 직전본에 옛 비밀번호 사본이 남은 경우에는, 현재본을 여는 데 성공한 직후 직전본을 현재본 사본으로 교체해 마무리한다.
+
+## ADR-015 지문 슬롯이 있을 때의 DEK 교체
+- 상태: 4.1 검증 중 (2026-12-11, Claude 판단)
+- 문제: 유출 의심 시 DEK를 바꾸면 bio 슬롯도 새 DEK로 다시 만들어야 하는데, Keystore 키는 매번 생체인증이 있어야 쓸 수 있다.
+- 결정: DEK 교체 때 bio 슬롯은 지우고, 끝난 뒤 지문 재등록을 제안한다. 교체 도중에 생체 프롬프트를 끼워 넣지 않는다. 실기기 검증은 (d)에서 한다.

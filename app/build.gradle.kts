@@ -29,6 +29,7 @@ android {
         unitTests.all {
             // Argon2id at 64 MiB needs headroom in the test JVM.
             it.maxHeapSize = "1g"
+            it.systemProperty("pvm.interopDir", layout.buildDirectory.dir("interop").get().asFile.path)
         }
     }
 }
@@ -36,6 +37,7 @@ android {
 dependencies {
     implementation("org.bouncycastle:bcprov-jdk18on:1.87")
     implementation("app.keemobile:kotpass:0.13.0")
+    implementation("com.squareup.okio:okio:3.15.0")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation(kotlin("test-junit"))
