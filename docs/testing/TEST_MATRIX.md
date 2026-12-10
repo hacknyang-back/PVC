@@ -1,0 +1,47 @@
+# 검증 기록
+
+상태는 PASS, FAIL, BLOCKED, NOT TESTED, N/A, ACCEPTED RISK 여섯 가지다. 실행하지 않은 것은 PASS로 적지 않는다. 실기기가 필요한 항목을 PC나 에뮬레이터 결과로 대체하지 않는다.
+
+## 4.1 기술 검증: PC에서 가능한 부분 (2026-12-11)
+
+- 커밋: `51dd7c9`
+- 환경: Windows 11 Home 10.0.26300, AMD Ryzen 7 5800H, JDK 25.0.4.1(Android Studio 번들), Gradle 9.9.4, AGP 9.5.3, KeePassXC 2.8.0
+- 명령: `gradlew :app:testDebugUnitTest --rerun-tasks`, `scripts\interop-keepassxc.ps1`, `gradlew :app:assembleDebug :app:assembleRelease`, `aapt2 dump permissions`, `aapt2 dump xmltree`
+- 결과: 단위 테스트 74개 실행, 실패 0, 건너뜀 0
+- 증거: `C:\dev\pvm-private\evidence\2026-12-11-techcheck-pc\` (테스트 결과 XML 8개, KeePassXC 출력)
+- 데이터: 합성 데이터만 사용
+
+| 조건 | 범위 | 상태 | 근거와 제한 |
+|---|---|---|---|
+| (a) | AES-GCM, Argon2id, HKDF 표준 벡터 | PASS (JVM) | `StandardVectorsTest` 8개: GCM 논문 시험 13, 14, 16, RFC 5869 A.1과 A.3, RFC 9106 5.3, 참조 구현 벡터. 실기기의 암호 제공자에서 같은 테스트를 다시 돌리는 것은 NOT TESTED |
+| (a) | 변조, 틀린 비밀번호, 슬롯 바꿔치기 거부 | PASS (JVM) | `VaultCryptoTest`: 파일의 모든 바이트를 하나씩 바꿔 전부 거부 확인, 리비전 위조, 슬롯 맞바꾸기, 다른 금고의 슬롯 이식, 키 용도 분리, nonce 중복 없음 |
+| (b) | 금고냥 KDBX를 KeePassXC(Windows)가 열고 매핑대로 보임 | PASS | `scripts/interop-keepassxc.ps1`: KeePassXC 2.8.0 CLI로 그룹 5개, 항목, 한글·기호·이모지, 태그, 휴지통 확인. 틀린 암호는 거부. GUI 화면으로 본 것은 아님 |
+| (b) | KeePassXC에서 편집한 파일의 미지원 요소 보고 | PASS | `KeePassXcEditedFileTest`: 중첩 그룹, 새 그룹, 루트 항목, 첨부, 제목 수정을 가져오고 미지원 요소 6건을 보고 |
+| (b) | KeePassDX(Android)가 엶 | BLOCKED | 실기기 미연결 |
+| (c) | Windows 한글 입력 상태에서 KeePassXC에 비상 복구 암호 입력 | NOT TESTED | 사람이 GUI에 직접 입력해야 함. CLI는 표준 입력으로 받아 이 조건을 대신하지 못함 |
+| (d) | pw로 열기, rk로 열기 후 새 비밀번호 설정 | PASS (JVM) | `VaultCryptoTest` |
+| (d) | bio 슬롯: 실제 Keystore 키와 BiometricPrompt, 무효화, 재등록 | BLOCKED | 실기기 필요. 슬롯 처리 로직만 소프트웨어 대역 키로 확인했고 이것은 통과로 세지 않음 |
+| (e) | 2.5 키 변경 표의 모든 경우와 직전 정상본 교체 | PASS (JVM) | `VaultCryptoTest`, `VaultStoreTest`: 일반 변경, 유출 의심(DEK 교체), 카드 교체, 카드 유출, 카드로 연 뒤 새 비밀번호. 변경 뒤 옛 비밀번호로 열리는 파일이 남지 않음 |
+| (f) | 저장 단계별 강제 종료 주입 후 정상본 열림, 임시 파일 정리 | PASS (JVM, 주입) | `VaultStoreTest`: 일반 저장 5단계와 키 변경 7단계 각각에서 중단 후 항상 열림. 프로세스 실제 강제 종료와 전원 차단은 실기기에서 NOT TESTED |
+| (g) | SAF 실제 제공자 쓰기, 재읽기, 파일명, 선택기 중 잠금 | BLOCKED | 실기기 필요. 구현 전 |
+| (h) | Argon2id 저사양 실기기 시간과 메모리 | BLOCKED | 실기기 필요 |
+| (h) | 8자리 숫자 전체 탐색 추정 | NOT TESTED | PC 참고값만 있음: 64MiB, 3회에서 추측 1번에 184ms(이 PC의 JVM, 코어 1개). 1억 번이면 코어 1개로 약 212일. 공격자의 최적화된 구현과 병렬 장비는 이보다 훨씬 빠르다고 보아야 함 |
+| (i) | Compose의 IME 플래그, 접근성 민감 표시 | NOT TESTED | Compose 화면 작성 전 |
+| (j) | 병합 Manifest에 INTERNET 없음 | PASS | 디버그와 릴리스 APK 모두 권한 0개, exported는 런처 Activity 하나, allowBackup=false, 릴리스는 debuggable 아님 |
+| (j) | 기기 이전 차단(Smart Switch) | BLOCKED | 갤럭시 2대 필요 |
+| (k) | 검사 숫자와 44자리 입력 사용성 | NOT TESTED | ADR-012로 연기. 형식과 검사 숫자 로직은 `PolicyTest`로 확인 |
+
+### 추가로 확인한 것
+| 범위 | 상태 | 근거 |
+|---|---|---|
+| 금고 파일 파서 상한과 fuzz (CRY, INP) | PASS (JVM) | `VaultFormatTest`: KDF 비용 폭탄, 슬롯 수, 길이 거짓말, 잘림, 변형 입력 6만 건에서 형식 오류 외의 실패 없음 |
+| 악성 KDBX (INP) | PASS (JVM) | `KdbxBackupTest`: KDF 비용 폭탄 즉시 거부, XML 외부 엔티티와 엔티티 확장 거부, 끝 블록 변조와 여분 바이트 거부, 임의 바이트 변조 120건 거부. Android의 XML 파서에서 다시 확인하는 것은 NOT TESTED. 압축 폭탄은 상한만 구현했고 실제 폭탄 파일로는 NOT TESTED |
+| 금고 비밀번호 정책 (AUTH) | PASS (JVM) | `PolicyTest`: 같은 숫자, 연속, 반복 패턴, 날짜 3가지 표기, 흔한 비밀번호, 한글 NFC 정규화 |
+| 비상 복구 암호 형식 (REC) | PASS (JVM) | `PolicyTest`: 거부 샘플링, 검사 숫자 규칙, 한 자리 오타 감지, 전각 숫자와 여러 하이픈 입력 보정 |
+
+### 이번에 찾은 문제
+1. Kotpass 0.13.0은 KDBX 끝 블록의 HMAC을 확인하지 않는다. 금고냥이 블록 체인을 직접 다시 확인하도록 보완했다(ADR-013).
+2. Kotpass는 Argon2를 자체 구현으로 갖고 있다. Bouncy Castle로 바꿔 끼웠다(ADR-013).
+3. Kotpass의 XML 파싱은 보안 설정 없이 플랫폼 파서를 쓴다. DOCTYPE과 ENTITY를 사전에 거부하도록 보완했다(ADR-013).
+4. KeePass의 History는 비밀번호가 같은 이전 버전도 담는다. 가져올 때 비밀번호가 실제로 바뀐 것만 남기도록 했다(`KDBX_MAPPING.md`).
+5. 잠금 해제 전에는 손상을 알 수 없다는 명세의 빈틈. 꼬리표 SHA-256으로 보완했다(ADR-014).
