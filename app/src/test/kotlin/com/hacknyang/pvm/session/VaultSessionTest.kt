@@ -1,6 +1,8 @@
 package com.hacknyang.pvm.session
 
 import com.hacknyang.pvm.crypto.Argon2Params
+import com.hacknyang.pvm.domain.ItemKind
+import com.hacknyang.pvm.domain.VaultItem
 import com.hacknyang.pvm.lock.AttemptThrottle
 import com.hacknyang.pvm.policy.RecoveryCode
 import com.hacknyang.pvm.vault.BioWrapper
@@ -11,6 +13,8 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
 import java.security.SecureRandom
+import java.time.Instant
+import java.util.UUID
 import javax.crypto.Cipher
 import javax.crypto.Mac
 import javax.crypto.spec.GCMParameterSpec
@@ -302,6 +306,79 @@ class VaultSessionTest {
         assertIs<UnlockResult.Opened>(s.unlockWithRecoveryCode(second))
         s.lock()
         assertIs<UnlockResult.Opened>(s.unlockWithPassword(password))
+    }
+
+    private fun login(title: String, secret: String) = VaultItem(
+        id = UUID.randomUUID(), kind = ItemKind.LOGIN, title = title, username = "user", password = secret,
+        createdAt = Instant.EPOCH, modifiedAt = Instant.EPOCH,
+    )
+
+    @Test
+    fun `items are saved, survive a lock and bump the data revision`() {
+        val (s, _) = onboarded()
+        val before = s.data().dataRevision
+        val item = login("가짜은행", "Synthetic-1")
+        s.saveItem(item)
+        s.setFavorite(item.id, true)
+        assertEquals(before + 2, s.data().dataRevision)
+        s.lock()
+        s.unlockWithPassword(password)
+        val stored = s.data().items.single()
+        assertEquals("가짜은행", stored.title)
+        assertTrue(stored.favorite)
+        assertEquals(Instant.ofEpochMilli(clock), stored.createdAt)
+    }
+
+    @Test
+    fun `changing a password keeps the old one in the history`() {
+        val (s, _) = onboarded()
+        val item = login("가짜은행", "Synthetic-1")
+        s.saveItem(item)
+        clock += 5_000
+        s.saveItem(item.copy(title = "가짜은행 2", password = "Synthetic-2"))
+        val stored = s.data().items.single()
+        assertEquals("가짜은행 2", stored.title)
+        assertEquals("Synthetic-2", stored.password)
+        assertEquals(listOf("Synthetic-1"), stored.history.map { it.password })
+        assertEquals(Instant.ofEpochMilli(clock - 5_000), stored.createdAt)
+        assertEquals(Instant.ofEpochMilli(clock), stored.modifiedAt)
+        s.saveItem(stored.copy(notes = "메모"))
+        assertEquals(1, s.data().items.single().history.size)
+        val blank = login("가짜메모", "")
+        s.saveItem(blank)
+        s.saveItem(blank.copy(password = "Synthetic-3"))
+        assertTrue(s.data().items.first { it.id == blank.id }.history.isEmpty())
+    }
+
+    @Test
+    fun `trash keeps the item until it is restored`() {
+        val (s, _) = onboarded()
+        val item = login("가짜은행", "Synthetic-1")
+        s.saveItem(item)
+        s.moveToTrash(item.id)
+        assertEquals(Instant.ofEpochMilli(clock), s.data().items.single().trashedAt)
+        s.lock()
+        s.unlockWithPassword(password)
+        s.restoreFromTrash(item.id)
+        assertNull(s.data().items.single().trashedAt)
+        assertFailsWith<IllegalStateException> { s.moveToTrash(UUID.randomUUID()) }
+        assertFailsWith<IllegalArgumentException> { s.saveItem(item.copy(title = "  ")) }
+    }
+
+    @Test
+    fun `items survive card confirmation and a password reset by card`() {
+        val s = session()
+        s.createVault(password)
+        s.saveItem(login("가짜은행", "Synthetic-1"))
+        val code = s.newCard()
+        s.confirmCard(code, password)
+        assertEquals(1, s.data().items.size)
+        s.lock()
+        s.unlockWithRecoveryCode(code)
+        s.setPasswordAfterRecovery("60931847")
+        s.lock()
+        s.unlockWithPassword("60931847")
+        assertEquals("Synthetic-1", s.data().items.single().password)
     }
 
     @Test

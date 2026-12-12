@@ -46,11 +46,14 @@ fun App(model: AppModel) {
         Screen.Finish -> FinishScreen(model)
         is Screen.Locked -> LockedScreen(model, screen)
         Screen.PasswordEntry -> PasswordEntryScreen(model)
-        Screen.RecoveryEntry -> RecoveryEntryScreen(model)
+        is Screen.RecoveryEntry -> RecoveryEntryScreen(model, screen.input)
         Screen.Damaged -> Page(stringResource(R.string.damaged_title), busy = false, bottom = {}) {
             Warning(stringResource(R.string.damaged_body))
         }
         is Screen.Home -> HomeScreen(model, screen.summary)
+        is Screen.ItemView -> ItemViewScreen(model, screen.item)
+        is Screen.ItemEdit -> ItemEditScreen(model, screen)
+        is Screen.Trash -> TrashScreen(model, screen.items)
     }
 }
 
@@ -69,7 +72,7 @@ private fun noticeText(model: AppModel): String? = when (model.notice) {
 }
 
 @Composable
-private fun NoticeBox(model: AppModel) {
+internal fun NoticeBox(model: AppModel) {
     noticeText(model)?.let { Warning(it) }
 }
 
@@ -213,7 +216,7 @@ private fun CardWriteScreen(model: AppModel, code: String) {
 @Composable
 private fun CardVerifyScreen(model: AppModel, screen: Screen.CardVerify) {
     KeepScreenOn()
-    val input = remember { CodeInput() }
+    val input = screen.input
     var askPassword by remember { mutableStateOf(false) }
     var incomplete by remember { mutableStateOf(false) }
     BackHandler {
@@ -379,8 +382,7 @@ private fun PasswordEntryScreen(model: AppModel) {
 }
 
 @Composable
-private fun RecoveryEntryScreen(model: AppModel) {
-    val input = remember { CodeInput() }
+private fun RecoveryEntryScreen(model: AppModel, input: CodeInput) {
     BackHandler { if (!model.busy) model.backToLockScreen() }
     Page(
         stringResource(R.string.lock_recovery_title),
@@ -396,77 +398,3 @@ private fun RecoveryEntryScreen(model: AppModel) {
     }
 }
 
-// --- home ---
-
-@Composable
-private fun StatusLine(ok: Boolean, text: String) {
-    // The mark carries the state as text, not only as colour.
-    Text((if (ok) "✓ " else "! ") + text, style = MaterialTheme.typography.bodyLarge, color = if (ok) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error)
-}
-
-@Composable
-private fun HomeScreen(model: AppModel, summary: HomeSummary) {
-    var showFailures by remember(summary) { mutableStateOf(summary.failures != null) }
-    var showPrevious by remember(summary) { mutableStateOf(summary.usedPreviousFile) }
-    BackHandler { model.lock(byOwner = true) }
-    Page(
-        stringResource(R.string.home_title),
-        busy = model.busy,
-        bottom = { QuietButton(stringResource(R.string.home_lock)) { model.lock(byOwner = true) } },
-    ) {
-        if (!summary.cardConfirmed) {
-            Warning(stringResource(R.string.home_card_missing_title) + "\n" + stringResource(R.string.home_card_missing_body))
-            BigButton(stringResource(R.string.home_card_missing_action), enabled = !model.busy) { model.openCardIntro() }
-        }
-        if (!summary.bioOn && summary.bioAvailable) {
-            Body(stringResource(R.string.home_bio_body))
-            QuietButton(stringResource(R.string.home_bio_action), enabled = !model.busy) { model.openBioOffer() }
-        }
-        Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
-            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                for ((kind, label) in listOf(
-                    ItemKind.LOGIN to R.string.home_kind_login,
-                    ItemKind.LIFE to R.string.home_kind_life,
-                    ItemKind.DEVICE to R.string.home_kind_device,
-                    ItemKind.NOTE to R.string.home_kind_note,
-                )) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(stringResource(label), style = MaterialTheme.typography.bodyLarge)
-                        Text(stringResource(R.string.home_count, summary.counts[kind] ?: 0), style = MaterialTheme.typography.bodyLarge)
-                    }
-                }
-            }
-        }
-        Text(stringResource(R.string.home_empty_note), style = MaterialTheme.typography.bodyMedium)
-        Text(stringResource(R.string.home_status_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-        StatusLine(summary.deviceBound, stringResource(if (summary.deviceBound) R.string.home_status_bound else R.string.home_status_unbound))
-        StatusLine(summary.cardConfirmed, stringResource(if (summary.cardConfirmed) R.string.home_status_card_ok else R.string.home_status_card_missing))
-        Text(
-            (if (summary.bioOn) "✓ " else "- ") + stringResource(if (summary.bioOn) R.string.home_status_bio_on else R.string.home_status_bio_off),
-            style = MaterialTheme.typography.bodyLarge,
-        )
-        NoticeBox(model)
-    }
-    val failures = summary.failures
-    if (showFailures && failures != null) {
-        val last = failures.timesMs.lastOrNull()?.let { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(it)) } ?: "-"
-        AlertDialog(
-            onDismissRequest = {},
-            title = { Text(stringResource(R.string.home_failures_title)) },
-            text = { Text(stringResource(R.string.home_failures_body, failures.count, last)) },
-            confirmButton = {
-                TextButton({
-                    showFailures = false
-                    model.failuresSeen()
-                }) { Text(stringResource(R.string.action_ok)) }
-            },
-        )
-    } else if (showPrevious) {
-        AlertDialog(
-            onDismissRequest = {},
-            title = { Text(stringResource(R.string.home_previous_title)) },
-            text = { Text(stringResource(R.string.home_previous_body)) },
-            confirmButton = { TextButton({ showPrevious = false }) { Text(stringResource(R.string.action_ok)) } },
-        )
-    }
-}

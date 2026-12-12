@@ -4,6 +4,7 @@ import com.hacknyang.pvm.crypto.Argon2Params
 import com.hacknyang.pvm.crypto.AuthenticationFailedException
 import com.hacknyang.pvm.domain.VaultData
 import com.hacknyang.pvm.domain.VaultDataCodec
+import com.hacknyang.pvm.domain.VaultItem
 import com.hacknyang.pvm.lock.AttemptThrottle
 import com.hacknyang.pvm.lock.LockState
 import com.hacknyang.pvm.lock.LockStateStore
@@ -24,6 +25,8 @@ import com.hacknyang.pvm.vault.VaultFormatException
 import com.hacknyang.pvm.vault.VaultStore
 import com.hacknyang.pvm.vault.WrongSecretException
 import java.io.File
+import java.time.Instant
+import java.util.UUID
 
 /** The device keys of this phone, as the session needs them. The real one is the Android Keystore. */
 interface DeviceKeyring {
@@ -223,6 +226,45 @@ class VaultSession(
     val deviceBound: Boolean get() = state().header.slot(SlotType.PW)?.deviceBound == true
 
     val vaultId: ByteArray get() = state().header.vaultId
+
+    /**
+     * Adds the item, or replaces the one with the same id. A changed password moves the old one into
+     * the item's history. "Saved" may be shown once this returns.
+     */
+    fun saveItem(item: VaultItem, now: Instant = Instant.ofEpochMilli(this.now())) {
+        require(item.title.isNotBlank()) { "an item needs a title" }
+        val data = data()
+        val old = data.items.firstOrNull { it.id == item.id }
+        val next = if (old == null) {
+            item.copy(createdAt = now, modifiedAt = now, history = emptyList(), trashedAt = null)
+        } else {
+            VaultData.changePassword(old, item.password, now).copy(
+                kind = item.kind, title = item.title, username = item.username, url = item.url,
+                notes = item.notes, favorite = item.favorite, modifiedAt = now,
+            )
+        }
+        commit(data.withItems(data.items.filter { it.id != item.id } + next))
+    }
+
+    fun setFavorite(id: UUID, favorite: Boolean) = change(id) { it.copy(favorite = favorite) }
+
+    /** The trash is never emptied automatically. */
+    fun moveToTrash(id: UUID, now: Instant = Instant.ofEpochMilli(this.now())) = change(id) { it.copy(trashedAt = now) }
+
+    fun restoreFromTrash(id: UUID) = change(id) { it.copy(trashedAt = null) }
+
+    private fun change(id: UUID, edit: (VaultItem) -> VaultItem) {
+        val data = data()
+        check(data.items.any { it.id == id }) { "no such item" }
+        commit(data.withItems(data.items.map { if (it.id == id) edit(it) else it }))
+    }
+
+    /** Ordinary save of new contents under the same keys. */
+    private fun commit(data: VaultData) {
+        val sealed = VaultCrypto.save(state(), VaultDataCodec.encode(data))
+        store.commit(sealed.fileBytes)
+        adopt(sealed)
+    }
 
     // --- first run ---
 

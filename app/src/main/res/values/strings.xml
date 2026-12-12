@@ -120,7 +120,6 @@
     <string name="home_kind_device">기기</string>
     <string name="home_kind_note">비밀 메모</string>
     <string name="home_count">%1$d개</string>
-    <string name="home_empty_note">항목을 추가하고 찾는 화면은 다음 단계에서 만들어요.</string>
     <string name="home_card_missing_title">복구 카드를 아직 확인하지 않았어요</string>
     <string name="home_card_missing_body">금고 비밀번호를 잊으면 금고를 열 수 없어요. 백업도 만들 수 없어요.</string>
     <string name="home_card_missing_action">복구 카드 만들기</string>
@@ -137,6 +136,55 @@
     <string name="home_failures_body">지난번에 금고를 연 뒤로 금고 비밀번호가 %1$d번 틀리게 입력됐어요.\n마지막: %2$s\n직접 틀린 것이 아니라면 금고 비밀번호를 바꾸는 것이 좋아요.</string>
     <string name="home_previous_title">마지막 저장을 확인해 주세요</string>
     <string name="home_previous_body">금고 파일에 문제가 있어서 바로 전에 저장된 상태로 열었어요. 마지막 저장 하나가 반영되지 않았을 수 있어요.</string>
+
+    <string name="home_search">찾기 (이름, 아이디, 주소)</string>
+    <string name="home_filter_all">전체</string>
+    <string name="home_filter_favorite">즐겨찾기</string>
+    <string name="home_add">새로 추가</string>
+    <string name="home_trash">휴지통 (%1$d)</string>
+    <string name="home_empty">아직 저장한 것이 없어요. 아래 \"새로 추가\"를 눌러 보세요.</string>
+    <string name="home_no_match">찾는 것이 없어요.</string>
+    <string name="home_favorite_mark">즐겨찾기</string>
+    <string name="home_add_title">무엇을 추가할까요?</string>
+    <string name="home_kind_login_hint">사이트나 앱의 아이디와 비밀번호</string>
+    <string name="home_kind_life_hint">현관문, Wi-Fi, 사물함 같은 생활 속 번호</string>
+    <string name="home_kind_device_hint">PC, 태블릿, 공유기 같은 기기의 계정</string>
+    <string name="home_kind_note_hint">남에게 보이면 안 되는 메모</string>
+
+    <!-- Item -->
+    <string name="item_title">이름</string>
+    <string name="item_username">아이디</string>
+    <string name="item_password">비밀번호</string>
+    <string name="item_url">주소</string>
+    <string name="item_notes">메모</string>
+    <string name="item_show">보기</string>
+    <string name="item_hide">가리기</string>
+    <string name="item_copy">복사</string>
+    <string name="item_copied">복사했어요. 30초 뒤에 지우기를 시도해요.</string>
+    <string name="item_hidden_password">가려진 비밀번호</string>
+    <string name="item_edit">고치기</string>
+    <string name="item_to_trash">휴지통으로 보내기</string>
+    <string name="item_favorite_on">즐겨찾기에 넣기</string>
+    <string name="item_favorite_off">즐겨찾기에서 빼기</string>
+    <string name="item_history">이전 비밀번호 %1$d개를 보관하고 있어요.</string>
+    <string name="item_trash_title">휴지통으로 보낼까요?</string>
+    <string name="item_trash_body">\"%1$s\"을(를) 휴지통으로 보내요. 휴지통에서 언제든 되살릴 수 있어요.</string>
+    <string name="item_new_title">새로 추가</string>
+    <string name="item_edit_title">고치기</string>
+    <string name="item_save">저장</string>
+    <string name="item_saved">저장했어요.</string>
+    <string name="item_need_title">이름을 넣어 주세요.</string>
+    <string name="item_discard_title">고친 내용을 버릴까요?</string>
+    <string name="item_discard_body">저장하지 않고 나가면 방금 고친 내용이 사라져요.</string>
+    <string name="item_discard_confirm">버리고 나가기</string>
+    <string name="item_discard_stay">계속 고치기</string>
+    <string name="item_synthetic_warning">아직 시험 중인 앱이에요. 진짜 비밀번호는 넣지 마세요.</string>
+
+    <!-- Trash -->
+    <string name="trash_title">휴지통</string>
+    <string name="trash_body">휴지통은 저절로 비워지지 않아요. 되살릴 것을 눌러 주세요.</string>
+    <string name="trash_empty">휴지통이 비어 있어요.</string>
+    <string name="trash_restore">되살리기</string>
 
     <!-- Errors -->
     <string name="error_unexpected">문제가 생겨서 끝내지 못했어요. 금고는 그대로예요. 다시 해 주세요. (%1$s)</string>

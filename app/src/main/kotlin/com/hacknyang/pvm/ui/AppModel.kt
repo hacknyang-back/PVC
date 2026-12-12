@@ -1,6 +1,10 @@
 package com.hacknyang.pvm.ui
 
 import android.app.Application
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.os.Build
+import android.os.PersistableBundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -10,6 +14,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import com.hacknyang.pvm.domain.ItemKind
+import com.hacknyang.pvm.domain.VaultItem
 import com.hacknyang.pvm.keys.KeystoreBioKey
 import com.hacknyang.pvm.keys.KeystoreKeyring
 import com.hacknyang.pvm.policy.RecoveryCode
@@ -22,7 +27,12 @@ import java.io.File
 import java.util.concurrent.Executors
 import javax.crypto.Cipher
 
+private const val CLIP_LABEL = "금고냥"
+private const val CLIP_CLEAR_MS = 30_000L
+
 enum class PasswordPurpose { FIRST, AFTER_RECOVERY }
+
+enum class HomeFilter { ALL, FAVORITE, LOGIN, LIFE, DEVICE, NOTE }
 
 enum class BioReason { FIRST, CHANGED, REBOUND, FROM_HOME }
 
@@ -40,7 +50,9 @@ enum class Notice {
 }
 
 class HomeSummary(
-    val counts: Map<ItemKind, Int>,
+    /** Items outside the trash, sorted by title. */
+    val items: List<VaultItem>,
+    val trashCount: Int,
     val cardConfirmed: Boolean,
     val deviceBound: Boolean,
     val bioOn: Boolean,
@@ -57,15 +69,27 @@ sealed interface Screen {
 
     /** [code] is the candidate recovery code. It stays in memory only while the card step is open. */
     class CardWrite(val code: String) : Screen
-    class CardVerify(val code: String, val needPassword: Boolean) : Screen
+    class CardVerify(val code: String, val needPassword: Boolean) : Screen {
+        /** Kept here, not in the composable, so a rotation does not throw away 44 typed digits. */
+        val input = CodeInput()
+    }
     data object CardConfirmed : Screen
     data class BioOffer(val reason: BioReason) : Screen
     data object Finish : Screen
     class Locked(val bioReady: Boolean) : Screen
     data object PasswordEntry : Screen
-    data object RecoveryEntry : Screen
+    class RecoveryEntry : Screen {
+        val input = CodeInput()
+    }
     data object Damaged : Screen
     class Home(val summary: HomeSummary) : Screen
+    class ItemView(val item: VaultItem) : Screen
+
+    /** [original] null means a new item of [kind]. */
+    class ItemEdit(val original: VaultItem?, val kind: ItemKind) : Screen {
+        val draft = ItemDraft(original)
+    }
+    class Trash(val items: List<VaultItem>) : Screen
 }
 
 /** Asks the fingerprint sensor to unlock [cipher]. Provided by the activity while it is alive. */
@@ -103,6 +127,18 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         private set
 
     var prompter: BioPrompter? = null
+
+    /** Search text and filter of the home list. Forgotten on lock. */
+    var query: String by mutableStateOf("")
+    var filter: HomeFilter by mutableStateOf(HomeFilter.ALL)
+
+    /** True for a moment after a copy, to show the "copied" line. */
+    var copied: Boolean by mutableStateOf(false)
+        private set
+
+    /** True right after a save has reached the disk. */
+    var justSaved: Boolean by mutableStateOf(false)
+        private set
 
     @Volatile private var inOnboarding = false
     @Volatile private var onboardingPassword: String? = null
@@ -200,6 +236,10 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         busy = false
         notice = null
         failuresInARow = 0
+        query = ""
+        filter = HomeFilter.ALL
+        copied = false
+        justSaved = false
         inOnboarding = false
         onboardingPassword = null
         bioAutoPromptDone = byOwner
@@ -229,7 +269,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
 
     fun openRecoveryEntry() {
         notice = null
-        screen = Screen.RecoveryEntry
+        screen = Screen.RecoveryEntry()
     }
 
     fun backToLockScreen() = start()
@@ -340,10 +380,11 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     /** Worker thread. */
     private fun home(): Screen.Home {
         val data = session.data()
-        val active = data.items.filter { it.trashedAt == null }
+        val active = data.items.filter { it.trashedAt == null }.sortedBy { it.title.lowercase() }
         return Screen.Home(
             HomeSummary(
-                counts = ItemKind.entries.associateWith { kind -> active.count { it.kind == kind } },
+                items = active,
+                trashCount = data.items.size - active.size,
                 cardConfirmed = data.recoveryCodeConfirmed,
                 deviceBound = session.deviceBound,
                 bioOn = session.hasBioSlot,
@@ -449,8 +490,98 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         show(home())
     }
 
+    // --- items ---
+
+    fun goHome() = work { show(home()) }
+
+    fun openItem(item: VaultItem) {
+        copied = false
+        justSaved = false
+        screen = Screen.ItemView(item)
+    }
+
+    fun newItem(kind: ItemKind) {
+        screen = Screen.ItemEdit(null, kind)
+    }
+
+    fun editItem(item: VaultItem) {
+        screen = Screen.ItemEdit(item, item.kind)
+    }
+
+    fun saveItem(item: VaultItem) = work {
+        session.saveItem(item)
+        val stored = Screen.ItemView(session.data().items.first { it.id == item.id })
+        val ui: () -> Unit = {
+            copied = false
+            justSaved = true
+            screen = stored
+        }
+        ui
+    }
+
+    fun previousFileSeen() {
+        usedPreviousFile = false
+    }
+
+    fun setFavorite(item: VaultItem, favorite: Boolean) = work {
+        session.setFavorite(item.id, favorite)
+        show(Screen.ItemView(session.data().items.first { it.id == item.id }))
+    }
+
+    fun moveToTrash(item: VaultItem) = work {
+        session.moveToTrash(item.id)
+        show(home())
+    }
+
+    fun openTrash() = work { show(trash()) }
+
+    fun restoreFromTrash(item: VaultItem) = work {
+        session.restoreFromTrash(item.id)
+        show(trash())
+    }
+
+    /** Worker thread. */
+    private fun trash(): Screen.Trash =
+        Screen.Trash(session.data().items.filter { it.trashedAt != null }.sortedByDescending { it.trashedAt })
+
+    // --- clipboard ---
+
+    private val clearClipboard = Runnable {
+        val clipboard = getApplication<Application>().getSystemService(ClipboardManager::class.java)
+        // In the background Android hides the clipboard from this app, so it cannot tell whether the
+        // copied text is still there. It is cleared in that case too: leaving a password behind is
+        // the worse outcome. A keyboard app may keep its own history; nothing here can clear that.
+        val description = try { clipboard.primaryClipDescription } catch (e: SecurityException) { null }
+        if (description == null || description.label == CLIP_LABEL) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) clipboard.clearPrimaryClip() else clipboard.setPrimaryClip(ClipData.newPlainText("", ""))
+        }
+    }
+
+    /** Only on the owner's tap. Marked sensitive so the system does not preview it (Android 13 and later). */
+    fun copy(text: String) {
+        val clip = ClipData.newPlainText(CLIP_LABEL, text)
+        clip.description.extras = PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE", true) }
+        getApplication<Application>().getSystemService(ClipboardManager::class.java).setPrimaryClip(clip)
+        copied = true
+        main.removeCallbacks(clearClipboard)
+        main.postDelayed(clearClipboard, CLIP_CLEAR_MS)
+    }
+
     override fun onCleared() {
         worker.execute { session.lock() }
         worker.shutdown()
     }
+}
+
+/** What is being typed on the edit page. Lives in memory only and goes away with the page or a lock. */
+class ItemDraft(original: VaultItem?) {
+    var title by mutableStateOf(original?.title ?: "")
+    var username by mutableStateOf(original?.username ?: "")
+    var password by mutableStateOf(original?.password ?: "")
+    var url by mutableStateOf(original?.url ?: "")
+    var notes by mutableStateOf(original?.notes ?: "")
+
+    fun differsFrom(original: VaultItem?): Boolean =
+        title != (original?.title ?: "") || username != (original?.username ?: "") || password != (original?.password ?: "") ||
+            url != (original?.url ?: "") || notes != (original?.notes ?: "")
 }

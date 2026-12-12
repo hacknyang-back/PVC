@@ -11,7 +11,12 @@ import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -102,6 +107,7 @@ fun PvmTheme(content: @Composable () -> Unit) {
  * One page: a heading, scrolling text, and a fixed area at the bottom for the keypad and buttons so
  * that they stay reachable at large font sizes.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun Page(
     title: String,
@@ -109,8 +115,9 @@ fun Page(
     bottom: @Composable ColumnScope.() -> Unit,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val keyboardUp = WindowInsets.isImeVisible
     Scaffold { insets ->
-        Column(Modifier.fillMaxSize().padding(insets).padding(horizontal = 20.dp)) {
+        Column(Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets).imePadding().padding(horizontal = 20.dp)) {
             Box(Modifier.fillMaxWidth().height(4.dp)) {
                 if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             }
@@ -120,8 +127,10 @@ fun Page(
                 content()
                 if (busy) Text(stringResource(R.string.busy_working), color = MaterialTheme.colorScheme.primary)
                 Spacer(Modifier.height(8.dp))
+                // With the keyboard up there is too little room to pin the buttons: they scroll with the page.
+                if (keyboardUp) Column(Modifier.padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = bottom)
             }
-            Column(Modifier.padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = bottom)
+            if (!keyboardUp) Column(Modifier.padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = bottom)
         }
     }
 }

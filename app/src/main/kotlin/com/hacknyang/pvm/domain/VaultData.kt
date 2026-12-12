@@ -79,6 +79,8 @@ data class VaultData(
         /** Replaces the password of an item, pushing the old one onto its history. */
         fun changePassword(item: VaultItem, newPassword: String, now: Instant): VaultItem {
             if (newPassword == item.password) return item
+            // An empty password was never a password: nothing to keep.
+            if (item.password.isEmpty()) return item.copy(password = newPassword, modifiedAt = now)
             val history = (listOf(PasswordHistoryEntry(item.password, now)) + item.history).take(MAX_HISTORY)
             return item.copy(password = newPassword, modifiedAt = now, history = history)
         }
