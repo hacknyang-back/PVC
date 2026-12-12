@@ -18,7 +18,7 @@
 | (b) | 금고냥 KDBX를 KeePassXC(Windows)가 열고 매핑대로 보임 | PASS | `scripts/interop-keepassxc.ps1`: KeePassXC 2.8.0 CLI로 그룹 5개, 항목, 한글·기호·이모지, 태그, 휴지통 확인. 틀린 암호는 거부. GUI 화면으로 본 것은 아님 |
 | (b) | KeePassXC에서 편집한 파일의 미지원 요소 보고 | PASS | `KeePassXcEditedFileTest`: 중첩 그룹, 새 그룹, 루트 항목, 첨부, 제목 수정을 가져오고 미지원 요소 6건을 보고 |
 | (b) | KeePassDX(Android)가 엶 | BLOCKED | 실기기 미연결 |
-| (c) | Windows 한글 입력 상태에서 KeePassXC에 비상 복구 암호 입력 | NOT TESTED | 사람이 GUI에 직접 입력해야 함. CLI는 표준 입력으로 받아 이 조건을 대신하지 못함 |
+| (c) | Windows 한글 입력 상태에서 KeePassXC에 비상 복구 암호 입력 | PASS (2026-12-12) | 핵냥이 KeePassXC 2.8.0 GUI에서 한글 입력 상태로 44자리와 하이픈을 손으로 쳐서 합성 백업을 엶. 화면 증거 없이 구두 보고 |
 | (d) | pw로 열기, rk로 열기 후 새 비밀번호 설정 | PASS (JVM) | `VaultCryptoTest` |
 | (d) | bio 슬롯: 실제 Keystore 키와 BiometricPrompt, 무효화, 재등록 | BLOCKED | 실기기 필요. 슬롯 처리 로직만 소프트웨어 대역 키로 확인했고 이것은 통과로 세지 않음 |
 | (e) | 2.5 키 변경 표의 모든 경우와 직전 정상본 교체 | PASS (JVM) | `VaultCryptoTest`, `VaultStoreTest`: 일반 변경, 유출 의심(DEK 교체), 카드 교체, 카드 유출, 카드로 연 뒤 새 비밀번호. 변경 뒤 옛 비밀번호로 열리는 파일이 남지 않음 |
