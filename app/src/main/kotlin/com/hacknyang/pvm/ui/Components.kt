@@ -276,6 +276,129 @@ class CodeInput {
     }
 }
 
+/**
+ * Typing back a card that the app has just shown (first run, or a new card from home). The app knows
+ * the answer here, so each group is marked right or wrong as soon as its four digits are in
+ * (ADR-024). Only the groups in [indices] are asked: all eleven for a handwritten card, three for a
+ * printed one. Never used when unlocking or restoring: then the app does not know the answer.
+ */
+class CardCheckInput(private val expected: List<String>, val indices: List<Int>) {
+    enum class State { EMPTY, TYPING, RIGHT, WRONG }
+
+    val groups: SnapshotStateList<String> = SnapshotStateList<String>().apply { repeat(expected.size) { add("") } }
+
+    /** Position in [indices], not a group number. */
+    var position by mutableIntStateOf(0)
+        private set
+
+    val current: Int get() = indices[position]
+
+    fun state(index: Int): State {
+        val value = groups[index]
+        return when {
+            value.isEmpty() -> State.EMPTY
+            value.length < RecoveryCode.GROUP_SIZE -> State.TYPING
+            value == expected[index] -> State.RIGHT
+            else -> State.WRONG
+        }
+    }
+
+    val allRight: Boolean get() = indices.all { state(it) == State.RIGHT }
+    val wrong: List<Int> get() = indices.filter { state(it) == State.WRONG }
+
+    /** The right digits of a group typed wrong, for "show the numbers again". Wrong groups only. */
+    fun answer(index: Int): String? = if (state(index) == State.WRONG) expected[index] else null
+
+    fun digit(d: Char) {
+        // A wrong group starts over with the next digit; a finished right group moves on.
+        when (state(current)) {
+            State.WRONG -> groups[current] = ""
+            State.RIGHT -> position = indices.indices.firstOrNull { state(indices[it]) != State.RIGHT } ?: return
+            else -> {}
+        }
+        groups[current] = groups[current] + d
+        if (state(current) == State.RIGHT) {
+            val next = (indices.indices.drop(position + 1) + indices.indices.take(position)).firstOrNull { state(indices[it]) != State.RIGHT }
+            if (next != null) position = next
+        }
+    }
+
+    fun delete() {
+        if (groups[current].isEmpty() && position > 0) position--
+        groups[current] = groups[current].dropLast(1)
+    }
+
+    /** Tapping a group empties it so it can be typed again. */
+    fun select(index: Int) {
+        val at = indices.indexOf(index)
+        if (at < 0) return
+        position = at
+        groups[index] = ""
+    }
+}
+
+/** The groups being checked, each marked right or wrong once complete. */
+@Composable
+fun CardCheckGrid(input: CardCheckInput) {
+    val columns = if (LocalDensity.current.fontScale > 1.3f) 2 else 3
+    val empty = stringResource(R.string.card_group_empty)
+    val rightLabel = stringResource(R.string.card_group_right)
+    val wrongLabel = stringResource(R.string.card_group_wrong)
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (row in input.indices.chunked(columns)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (index in row) {
+                    val label = stringResource(R.string.card_group_label, index + 1)
+                    val value = input.groups[index]
+                    val state = input.state(index)
+                    val selected = input.current == index
+                    val bring = remember { BringIntoViewRequester() }
+                    if (selected) LaunchedEffect(index) { bring.bringIntoView() }
+                    val (fill, mark) = when (state) {
+                        CardCheckInput.State.RIGHT -> MaterialTheme.colorScheme.primaryContainer to "✓"
+                        CardCheckInput.State.WRONG -> MaterialTheme.colorScheme.errorContainer to "✗"
+                        else -> MaterialTheme.colorScheme.surfaceVariant to ""
+                    }
+                    val spoken = when (state) {
+                        CardCheckInput.State.RIGHT -> ", $rightLabel"
+                        CardCheckInput.State.WRONG -> ", $wrongLabel"
+                        else -> ""
+                    }
+                    Surface(
+                        modifier = Modifier
+                            .weight(1f)
+                            .bringIntoViewRequester(bring)
+                            .clickable { input.select(index) }
+                            .clearAndSetSemantics { contentDescription = "$label, " + value.ifEmpty { empty }.toList().joinToString(" ") + spoken },
+                        shape = RoundedCornerShape(10.dp),
+                        color = fill,
+                        border = when {
+                            selected -> BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
+                            state == CardCheckInput.State.WRONG -> BorderStroke(2.dp, MaterialTheme.colorScheme.error)
+                            else -> null
+                        },
+                    ) {
+                        Row(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text("${index + 1}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+                            Text(
+                                value.padEnd(RecoveryCode.GROUP_SIZE, '·'),
+                                Modifier.weight(1f),
+                                textAlign = TextAlign.Center,
+                                fontFamily = FontFamily.Monospace,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 20.sp,
+                                maxLines = 1,
+                            )
+                            Text(mark, fontWeight = FontWeight.Bold, color = if (state == CardCheckInput.State.WRONG) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+                        }
+                    }
+                }
+                repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
 /** Groups in a grid. [input] null shows a finished code to copy onto paper. */
 @Composable
 fun CodeGrid(groups: List<String>, input: CodeInput?, large: Boolean) {

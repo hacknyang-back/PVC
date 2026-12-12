@@ -39,7 +39,7 @@ fun App(model: AppModel) {
         Screen.Welcome -> WelcomeScreen(model)
         is Screen.NewPassword -> NewPasswordScreen(model, screen.purpose)
         Screen.CardIntro -> CardIntroScreen(model)
-        is Screen.CardWrite -> CardWriteScreen(model, screen.code)
+        is Screen.CardWrite -> CardWriteScreen(model, screen)
         is Screen.CardVerify -> CardVerifyScreen(model, screen)
         Screen.CardConfirmed -> CardConfirmedScreen(model)
         is Screen.BioOffer -> BioOfferScreen(model, screen.reason)
@@ -99,6 +99,7 @@ private fun noticeText(model: AppModel): String? = when (model.notice) {
     Notice.RESTORE_NOT_BACKUP -> stringResource(R.string.restore_error_not_backup)
     Notice.RESTORE_TOO_LARGE -> stringResource(R.string.restore_error_too_large)
     Notice.RESTORE_READ -> stringResource(R.string.restore_error_read)
+    Notice.PRINT_FAILED -> stringResource(R.string.card_print_failed)
     Notice.UNEXPECTED -> stringResource(R.string.error_unexpected, model.noticeDetail)
 }
 
@@ -235,17 +236,43 @@ private fun CardIntroScreen(model: AppModel) {
 }
 
 @Composable
-private fun CardWriteScreen(model: AppModel, code: String) {
+private fun CardWriteScreen(model: AppModel, screen: Screen.CardWrite) {
     KeepScreenOn()
     BackHandler {}
+    val code = screen.code
+    var askPrint by remember { mutableStateOf(false) }
     Page(
         stringResource(R.string.card_write_title),
         busy = model.busy,
-        bottom = { BigButton(stringResource(R.string.card_write_done), enabled = !model.busy) { model.cardWritten(code) } },
+        bottom = {
+            if (screen.printed) {
+                BigButton(stringResource(R.string.card_print_got_it), enabled = !model.busy) { model.cardWritten(code, printed = true) }
+                QuietButton(stringResource(R.string.card_write_done), enabled = !model.busy) { model.cardWritten(code, printed = false) }
+            } else {
+                BigButton(stringResource(R.string.card_write_done), enabled = !model.busy) { model.cardWritten(code, printed = false) }
+                LinkButton(stringResource(R.string.card_print_action), enabled = !model.busy) { askPrint = true }
+            }
+        },
     ) {
         Body(stringResource(R.string.card_write_body))
         CodeGrid(code.split("-"), input = null, large = true)
+        if (screen.printed) Info(stringResource(R.string.card_print_after))
         Info(stringResource(R.string.card_write_keep))
+        NoticeBox(model)
+    }
+    if (askPrint) {
+        AlertDialog(
+            onDismissRequest = { askPrint = false },
+            title = { Text(stringResource(R.string.card_print_title)) },
+            text = { Text(stringResource(R.string.card_print_body)) },
+            confirmButton = {
+                TextButton({
+                    askPrint = false
+                    model.printCard(code)
+                }) { Text(stringResource(R.string.card_print_confirm)) }
+            },
+            dismissButton = { TextButton({ askPrint = false }) { Text(stringResource(R.string.action_back)) } },
+        )
     }
 }
 
@@ -254,7 +281,7 @@ private fun CardVerifyScreen(model: AppModel, screen: Screen.CardVerify) {
     KeepScreenOn()
     val input = screen.input
     var askPassword by remember { mutableStateOf(false) }
-    var incomplete by remember { mutableStateOf(false) }
+    var showWrong by remember { mutableStateOf(false) }
     BackHandler {
         if (askPassword) askPassword = false else if (!model.busy) model.showCardAgain(screen.code)
     }
@@ -264,36 +291,60 @@ private fun CardVerifyScreen(model: AppModel, screen: Screen.CardVerify) {
             busy = model.busy,
             bottom = {
                 PinPad(model.notice, enabled = !model.busy, actionLabel = stringResource(R.string.action_ok), minLength = 1) { password ->
-                    model.confirmCard(input.text, password)
+                    model.confirmCard(screen.code, password)
                 }
             },
         ) {
             Body(stringResource(R.string.card_password_body))
             NoticeBox(model)
         }
-        // A card mismatch found at this point goes back to the digits.
-        LaunchedEffect(model.notice) { if (model.notice == Notice.CARD_MISMATCH) askPassword = false }
         return
     }
+    val wrong = input.wrong
     Page(
         stringResource(R.string.card_verify_title),
         busy = model.busy,
         bottom = {
-            NumberPad(enabled = !model.busy, onDigit = { incomplete = false; model.dismissNotice(); input.digit(it) }, onDelete = input::delete)
-            BigButton(stringResource(R.string.card_verify_check), enabled = !model.busy) {
-                when {
-                    !input.complete -> incomplete = true
-                    screen.needPassword -> askPassword = true
-                    else -> model.confirmCard(input.text, null)
-                }
+            NumberPad(enabled = !model.busy, onDigit = { model.dismissNotice(); input.digit(it) }, onDelete = input::delete)
+            BigButton(stringResource(R.string.card_verify_check), enabled = !model.busy && input.allRight) {
+                // Every asked group matched the card on screen, so the card itself is what is confirmed.
+                if (screen.needPassword) askPassword = true else model.confirmCard(screen.code, null)
             }
         },
     ) {
-        Body(stringResource(R.string.card_verify_body))
-        CodeGrid(input.groups, input = input, large = false)
-        if (incomplete) Warning(stringResource(R.string.card_error_incomplete))
+        Body(
+            if (screen.partial) {
+                stringResource(R.string.card_verify_body_printed, input.indices.joinToString(", ") { "${it + 1}" })
+            } else {
+                stringResource(R.string.card_verify_body)
+            },
+        )
+        CardCheckGrid(input)
+        if (wrong.isNotEmpty()) {
+            Warning(stringResource(R.string.card_verify_wrong, wrong.joinToString(", ") { "${it + 1}" }))
+            LinkButton(stringResource(R.string.card_verify_show_wrong), enabled = !model.busy) { showWrong = true }
+        }
         NoticeBox(model)
-        LinkButton(stringResource(R.string.card_verify_show_again), enabled = !model.busy) { model.showCardAgain(screen.code) }
+    }
+    if (showWrong) {
+        AlertDialog(
+            onDismissRequest = { showWrong = false },
+            title = { Text(stringResource(R.string.card_verify_show_wrong)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.card_verify_show_wrong_body))
+                    for (index in wrong) {
+                        val answer = input.answer(index) ?: continue
+                        Text(
+                            stringResource(R.string.card_group_label, index + 1) + "   " + answer,
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                        )
+                    }
+                }
+            },
+            confirmButton = { TextButton({ showWrong = false }) { Text(stringResource(R.string.action_ok)) } },
+        )
     }
 }
 

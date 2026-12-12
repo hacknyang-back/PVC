@@ -62,8 +62,12 @@ enum class Notice {
     RESTORE_NOT_BACKUP,
     RESTORE_TOO_LARGE,
     RESTORE_READ,
+    PRINT_FAILED,
     UNEXPECTED,
 }
+
+/** Groups typed back from a printed card (ADR-024). */
+const val PRINTED_CHECK_GROUPS = 3
 
 class HomeSummary(
     /** Items outside the trash, sorted by title. */
@@ -106,10 +110,16 @@ sealed interface Screen {
     data object CardIntro : Screen
 
     /** [code] is the candidate recovery code. It stays in memory only while the card step is open. */
-    class CardWrite(val code: String) : Screen
-    class CardVerify(val code: String, val needPassword: Boolean) : Screen {
-        /** Kept here, not in the composable, so a rotation does not throw away 44 typed digits. */
-        val input = CodeInput()
+    class CardWrite(val code: String) : Screen {
+        /** True once the print dialog has closed: the owner may have a printed card now. */
+        var printed by mutableStateOf(false)
+    }
+
+    /** [indices] are the groups to type back: all of them, or three random ones for a printed card. */
+    class CardVerify(val code: String, val needPassword: Boolean, indices: List<Int>) : Screen {
+        /** Kept here, not in the composable, so a rotation does not throw away typed digits. */
+        val input = CardCheckInput(code.split("-"), indices)
+        val partial: Boolean = indices.size < RecoveryCode.GROUPS
     }
     data object CardConfirmed : Screen
     data class BioOffer(val reason: BioReason) : Screen
@@ -287,6 +297,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         copied = false
         justSaved = false
         restoreJob = null
+        holdingForPrint = false
         inOnboarding = false
         onboardingPassword = null
         bioAutoPromptDone = byOwner
@@ -335,9 +346,49 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         screen = Screen.CardWrite(code)
     }
 
-    fun cardWritten(code: String) = work {
+    /**
+     * [printed] true: the card came out of a printer, so copying mistakes are not possible and three
+     * random groups are enough to show that the paper is in hand (ADR-024).
+     */
+    fun cardWritten(code: String, printed: Boolean) = work {
         val needPassword = onboardingPassword == null && !session.deviceBound
-        show(Screen.CardVerify(code, needPassword))
+        val all = (0 until RecoveryCode.GROUPS).toList()
+        val indices = if (printed) {
+            val random = java.security.SecureRandom()
+            all.toMutableList().apply { for (i in lastIndex downTo 1) java.util.Collections.swap(this, i, random.nextInt(i + 1)) }
+                .take(PRINTED_CHECK_GROUPS).sorted()
+        } else {
+            all
+        }
+        show(Screen.CardVerify(code, needPassword, indices))
+    }
+
+    // --- printing the card (ADR-024) ---
+
+    /** Sends the card to the system's print dialog. Set by the activity. */
+    var printCardWith: ((String) -> Boolean)? = null
+
+    /**
+     * True while the system's print dialog is open over the card page. The activity then waits a
+     * little before locking, because leaving would throw the card away (it is not saved anywhere).
+     */
+    var holdingForPrint: Boolean = false
+        private set
+
+    fun printCard(code: String) {
+        val write = screen as? Screen.CardWrite ?: return
+        if (write.code != code) return
+        holdingForPrint = true
+        if (printCardWith?.invoke(code) != true) {
+            holdingForPrint = false
+            notice = Notice.PRINT_FAILED
+        }
+    }
+
+    /** The print dialog has closed, printed or not. */
+    fun printFinished() {
+        holdingForPrint = false
+        (screen as? Screen.CardWrite)?.printed = true
     }
 
     // --- unlocking ---

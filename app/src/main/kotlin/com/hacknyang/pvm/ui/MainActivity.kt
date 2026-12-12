@@ -1,8 +1,15 @@
 package com.hacknyang.pvm.ui
 
 import android.content.ActivityNotFoundException
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.print.PrintAttributes
+import android.print.PrintManager
 import android.view.WindowManager
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -21,12 +28,28 @@ import javax.crypto.Cipher
 private const val REQUEST_SAVE_BACKUP = 4101
 private const val REQUEST_OPEN_BACKUP = 4102
 
+/** How long the print dialog may stay over the card page before the vault locks anyway (ADR-024). */
+private const val PRINT_HOLD_MS = 3 * 60 * 1000L
+
 class MainActivity : FragmentActivity() {
     private val model: AppModel by viewModels()
 
     private val prompter = BioPrompter { cipher, enrol, onSuccess, onGaveUp -> prompt(cipher, enrol, onSuccess, onGaveUp) }
     private val savePicker: (String) -> Boolean = { name -> openSavePicker(name) }
     private val openPicker: () -> Boolean = { openFilePicker() }
+    private val printer: (String) -> Boolean = { code -> printCard(code) }
+    private val handler = Handler(Looper.getMainLooper())
+    private val lockAfterPrintHold = Runnable { model.lock(byOwner = false) }
+
+    /** A screen turned off during printing locks at once, as it would without the print dialog. */
+    private val screenOff = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (model.holdingForPrint) {
+                handler.removeCallbacks(lockAfterPrintHold)
+                model.lock(byOwner = false)
+            }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Saved state is not handed on: no screen of this app may be rebuilt from a Bundle.
@@ -36,13 +59,37 @@ class MainActivity : FragmentActivity() {
         model.prompter = prompter
         model.saveBackupTo = savePicker
         model.openBackupFrom = openPicker
+        model.printCardWith = printer
+        // ACTION_SCREEN_OFF comes from the system only; other apps cannot send it here.
+        ContextCompat.registerReceiver(this, screenOff, IntentFilter(Intent.ACTION_SCREEN_OFF), ContextCompat.RECEIVER_NOT_EXPORTED)
         setContent { PvmTheme { App(model) } }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        handler.removeCallbacks(lockAfterPrintHold)
     }
 
     override fun onStop() {
         super.onStop()
-        // Leaving the foreground locks at once (ADR-019). A rotation is not leaving.
-        if (!isChangingConfigurations) model.lock(byOwner = false)
+        // Leaving the foreground locks at once (ADR-019). A rotation is not leaving. The one
+        // exception is the system print dialog over the card page: it waits a short time (ADR-024).
+        if (isChangingConfigurations) return
+        if (model.holdingForPrint) handler.postDelayed(lockAfterPrintHold, PRINT_HOLD_MS) else model.lock(byOwner = false)
+    }
+
+    private fun printCard(code: String): Boolean {
+        val manager = getSystemService(PrintManager::class.java) ?: return false
+        val attributes = PrintAttributes.Builder()
+            .setMediaSize(PrintAttributes.MediaSize.ISO_A4)
+            .setColorMode(PrintAttributes.COLOR_MODE_MONOCHROME)
+            .build()
+        return try {
+            manager.print(getString(R.string.card_print_heading), CardPrintAdapter(this, code) { model.printFinished() }, attributes)
+            true
+        } catch (e: RuntimeException) {
+            false
+        }
     }
 
     /**
@@ -88,6 +135,9 @@ class MainActivity : FragmentActivity() {
         if (model.prompter === prompter) model.prompter = null
         if (model.saveBackupTo === savePicker) model.saveBackupTo = null
         if (model.openBackupFrom === openPicker) model.openBackupFrom = null
+        if (model.printCardWith === printer) model.printCardWith = null
+        handler.removeCallbacks(lockAfterPrintHold)
+        unregisterReceiver(screenOff)
         super.onDestroy()
     }
 
