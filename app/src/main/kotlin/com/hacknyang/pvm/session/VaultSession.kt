@@ -279,6 +279,16 @@ class VaultSession(
 
     fun restoreFromTrash(id: UUID) = change(id) { it.copy(trashedAt = null) }
 
+    /**
+     * Notes that the item was just used (copied or opened) on this phone, for the "recently used"
+     * order. Does not count as a change: no new data revision, so no "back up again" warning.
+     */
+    fun markUsed(id: UUID, now: Instant = Instant.ofEpochMilli(this.now())) {
+        val data = data()
+        if (data.items.none { it.id == id }) return
+        commit(data.copy(lastUsed = data.lastUsed + (id to now)))
+    }
+
     private fun change(id: UUID, edit: (VaultItem) -> VaultItem) {
         val data = data()
         check(data.items.any { it.id == id }) { "no such item" }

@@ -55,4 +55,12 @@ class GeneratorAndSearchTest {
         assertFalse(KoreanSearch.matches("네이버", "카카오"))
         assertTrue(KoreanSearch.matches("카카오톡", "카카오"))
     }
+
+    @Test
+    fun siteNameSuggestions() {
+        assertEquals(listOf("네이버"), SiteNames.suggest("ㄴㅇㅂ"))
+        assertTrue(SiteNames.suggest("은행").all { it.contains("은행") })
+        assertTrue(SiteNames.suggest("네이버").isEmpty())
+        assertEquals(6, SiteNames.suggest("").size)
+    }
 }

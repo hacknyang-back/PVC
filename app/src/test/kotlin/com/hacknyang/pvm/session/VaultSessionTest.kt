@@ -577,4 +577,31 @@ class VaultSessionTest {
         later.startup()
         assertIs<UnlockResult.Opened>(later.unlockWithPassword("58203917"))
     }
+@Test
+    fun `using an item is remembered without counting as a change`() {
+        val (s, _) = onboarded()
+        val item = login("Naver", "pw-1")
+        s.saveItem(item)
+        val revision = s.data().dataRevision
+        clock += 5_000
+        s.markUsed(item.id)
+        assertEquals(revision, s.data().dataRevision)
+        assertEquals(Instant.ofEpochMilli(clock), s.data().lastUsed[item.id])
+        s.lock()
+        val later = session()
+        later.startup()
+        assertIs<UnlockResult.Opened>(later.unlockWithPassword(password))
+        assertEquals(Instant.ofEpochMilli(clock), later.data().lastUsed[item.id])
+    }
+
+    @Test
+    fun `a version 1 body is still read`() {
+        val data = com.hacknyang.pvm.domain.VaultData(3, RecoveryCode.generate(), true, listOf(login("Naver", "pw-1")))
+        val v2 = com.hacknyang.pvm.domain.VaultDataCodec.encode(data)
+        // Version 1 is the same layout without the trailing "last used" count.
+        val v1 = v2.copyOfRange(0, v2.size - 4).also { it[0] = 0; it[1] = 1 }
+        val read = com.hacknyang.pvm.domain.VaultDataCodec.decode(v1)
+        assertEquals(data.items, read.items)
+        assertTrue(read.lastUsed.isEmpty())
+    }
 }

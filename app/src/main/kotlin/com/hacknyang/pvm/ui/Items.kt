@@ -13,6 +13,8 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.runtime.mutableIntStateOf
 import com.hacknyang.pvm.policy.KoreanSearch
 import com.hacknyang.pvm.policy.PasswordGenerator
+import com.hacknyang.pvm.policy.SiteNames
+import androidx.compose.material3.SuggestionChip
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -153,13 +155,13 @@ private fun ItemRow(model: AppModel, item: VaultItem) {
                     if (canCopyUsername) {
                         DropdownMenuItem(text = { Text(stringResource(R.string.home_menu_copy_username)) }, onClick = {
                             menu = false
-                            model.copy(item.username, CopyWhat.USERNAME)
+                            model.copy(item, CopyWhat.USERNAME)
                         })
                     }
                     if (canCopyPassword) {
                         DropdownMenuItem(text = { Text(stringResource(R.string.home_menu_copy_password)) }, onClick = {
                             menu = false
-                            model.copy(item.password, CopyWhat.PASSWORD)
+                            model.copy(item, CopyWhat.PASSWORD)
                         })
                     }
                     DropdownMenuItem(text = { Text(stringResource(R.string.home_menu_open)) }, onClick = {
@@ -171,7 +173,7 @@ private fun ItemRow(model: AppModel, item: VaultItem) {
             if (canCopyPassword) {
                 val label = stringResource(R.string.home_copy_password_label, item.title)
                 FilledTonalButton(
-                    onClick = { model.copy(item.password, CopyWhat.PASSWORD) },
+                    onClick = { model.copy(item, CopyWhat.PASSWORD) },
                     modifier = Modifier.padding(end = 8.dp).heightIn(min = 48.dp).semantics { contentDescription = label },
                 ) { Text(stringResource(R.string.home_copy_password)) }
             }
@@ -190,7 +192,11 @@ internal fun HomeScreen(model: AppModel, summary: HomeSummary) {
     Page(
         stringResource(R.string.home_title),
         busy = model.busy,
-        actions = { TextButton({ model.lock(byOwner = true) }) { Text("🔒 " + stringResource(R.string.home_lock)) } },
+        // Settings sit at the top, next to lock, so they are found without scrolling a long list.
+        actions = {
+            TextButton({ model.openSettings() }, enabled = !model.busy) { Text("⚙ " + stringResource(R.string.home_settings_short)) }
+            TextButton({ model.lock(byOwner = true) }) { Text("🔒 " + stringResource(R.string.home_lock)) }
+        },
         bottom = {
             CopiedLine(model)
             BigButton(stringResource(R.string.home_add), enabled = !model.busy) { choosingKind = true }
@@ -223,15 +229,20 @@ internal fun HomeScreen(model: AppModel, summary: HomeSummary) {
                     )
                 }
             }
-            val shown = summary.items.filter { model.filter.accepts(it) && it.matches(model.query) }
+            // Favourites stay on top either way; below them, what was used last, or the name order.
+            val ordered = if (model.byName) summary.items else summary.items.sortedWith(
+                compareBy<VaultItem>({ !it.favorite }, { -(summary.lastUsed[it.id]?.toEpochMilli() ?: Long.MIN_VALUE + 1) }, { it.title.lowercase() }),
+            )
+            val shown = ordered.filter { model.filter.accepts(it) && it.matches(model.query) }
+            TextButton({ model.byName = !model.byName }, Modifier.heightIn(min = 48.dp)) {
+                Text(stringResource(if (model.byName) R.string.home_sort_name else R.string.home_sort_recent), style = MaterialTheme.typography.bodyLarge)
+            }
             if (shown.isEmpty()) Body(stringResource(R.string.home_no_match))
             for (item in shown) ItemRow(model, item)
         }
         if (summary.trashCount > 0) {
             LinkButton(stringResource(R.string.home_trash, summary.trashCount), enabled = !model.busy) { model.openTrash() }
         }
-        Spacer(Modifier.heightIn(min = 8.dp))
-        QuietButton("⚙ " + stringResource(R.string.settings_title), enabled = !model.busy) { model.openSettings() }
         NoticeBox(model)
     }
     val failures = summary.failures
@@ -362,12 +373,12 @@ internal fun ItemViewScreen(model: AppModel, item: VaultItem) {
         if (model.justSaved) Info(stringResource(R.string.item_saved))
         if (item.kind.hasUsername && item.username.isNotEmpty()) {
             Labeled(stringResource(R.string.item_username)) {
-                CopyBox(item.username, hidden = false, spokenWhenHidden = "", onCopy = { model.copy(item.username, CopyWhat.USERNAME) })
+                CopyBox(item.username, hidden = false, spokenWhenHidden = "", onCopy = { model.copy(item, CopyWhat.USERNAME) })
             }
         }
         if (item.kind.hasPassword && item.password.isNotEmpty()) {
             Labeled(stringResource(R.string.item_password)) {
-                CopyBox(item.password, hidden = !shown, spokenWhenHidden = stringResource(R.string.item_hidden_password), onCopy = { model.copy(item.password, CopyWhat.PASSWORD) }) {
+                CopyBox(item.password, hidden = !shown, spokenWhenHidden = stringResource(R.string.item_hidden_password), onCopy = { model.copy(item, CopyWhat.PASSWORD) }) {
                     TextButton({ shown = !shown }, Modifier.padding(end = 4.dp).heightIn(min = 48.dp)) {
                         Text(stringResource(if (shown) R.string.item_hide else R.string.item_show))
                     }
@@ -494,6 +505,24 @@ internal fun ItemEditScreen(model: AppModel, screen: Screen.ItemEdit) {
             needTitle = false
         }
         if (needTitle) Warning(stringResource(R.string.item_need_title))
+        // Name suggestions for a new login: the name only, never an address (no wrong site offered).
+        if (original == null && kind == ItemKind.LOGIN) {
+            val names = SiteNames.suggest(draft.title)
+            if (names.isNotEmpty()) {
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (name in names) {
+                        SuggestionChip(
+                            onClick = {
+                                draft.title = name
+                                needTitle = false
+                            },
+                            label = { Text(name, style = MaterialTheme.typography.bodyLarge) },
+                            modifier = Modifier.heightIn(min = 48.dp),
+                        )
+                    }
+                }
+            }
+        }
         if (kind.hasUsername) SecretField(stringResource(R.string.item_username), draft.username, FieldKind.PLAIN) { draft.username = it }
         if (kind.hasPassword) {
             SecretField(

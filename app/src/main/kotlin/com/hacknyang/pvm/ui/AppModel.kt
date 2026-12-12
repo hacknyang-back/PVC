@@ -35,6 +35,7 @@ import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
 import java.text.SimpleDateFormat
+import java.time.Instant
 import java.util.Date
 import java.util.Locale
 import java.util.UUID
@@ -82,6 +83,8 @@ class SecurityStatus(val home: HomeSummary, val keyLevel: KeystoreDeviceKey.Leve
 class HomeSummary(
     /** Items outside the trash: favourites first, then by title. */
     val items: List<VaultItem>,
+    /** When each item was last copied or opened on this phone. */
+    val lastUsed: Map<UUID, Instant>,
     val trashCount: Int,
     val cardConfirmed: Boolean,
     val deviceBound: Boolean,
@@ -199,6 +202,8 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     /** Search text and filter of the home list. Forgotten on lock. */
     var query: String by mutableStateOf("")
     var filter: HomeFilter by mutableStateOf(HomeFilter.ALL)
+    /** Home order: recently used (the default) or by name. Kept until the app process ends. */
+    var byName: Boolean by mutableStateOf(false)
 
     /** What was copied last, to show the "copied" line; null when nothing is to be shown. */
     var copied: CopyWhat? by mutableStateOf(null)
@@ -499,6 +504,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         return Screen.Home(
             HomeSummary(
                 items = active,
+                lastUsed = data.lastUsed,
                 trashCount = data.items.size - active.size,
                 cardConfirmed = data.recoveryCodeConfirmed,
                 deviceBound = session.deviceBound,
@@ -722,6 +728,14 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         copied = null
         justSaved = false
         screen = Screen.ItemView(item)
+        markUsed(item)
+    }
+
+    /** Remembers the use for the "recently used" order. Never shown as an error: it is only an order. */
+    private fun markUsed(item: VaultItem) {
+        worker.execute {
+            try { session.markUsed(item.id) } catch (e: Exception) { /* locked meanwhile, or the write failed */ }
+        }
     }
 
     fun newItem(kind: ItemKind) {
@@ -783,7 +797,9 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Only on the owner's tap. Marked sensitive so the system does not preview it (Android 13 and later). */
-    fun copy(text: String, what: CopyWhat) {
+    fun copy(item: VaultItem, what: CopyWhat) {
+        val text = if (what == CopyWhat.PASSWORD) item.password else item.username
+        markUsed(item)
         val clip = ClipData.newPlainText(CLIP_LABEL, text)
         clip.description.extras = PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE", true) }
         getApplication<Application>().getSystemService(ClipboardManager::class.java).setPrimaryClip(clip)

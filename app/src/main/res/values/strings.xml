@@ -294,4 +294,7 @@
     <string name="change_new_title">새 금고 비밀번호 정하기</string>
     <string name="change_new_body">앞으로 쓸 새 금고 비밀번호를 8자리 이상으로 정해 주세요. 지문으로 열기와 복구 카드는 그대로예요.</string>
     <string name="change_done">금고 비밀번호를 바꿨어요. 다음부터 새 비밀번호로 열어 주세요.</string>
+    <string name="home_sort_recent">↕ 최근 쓴 순 (누르면 가나다순)</string>
+    <string name="home_sort_name">↕ 가나다순 (누르면 최근 쓴 순)</string>
+    <string name="home_settings_short">설정</string>
 </resources>

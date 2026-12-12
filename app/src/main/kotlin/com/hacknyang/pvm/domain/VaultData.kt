@@ -62,6 +62,11 @@ data class VaultData(
     val recoveryCodeConfirmed: Boolean,
     val items: List<VaultItem>,
     val backups: List<BackupAttempt> = emptyList(),
+    /**
+     * When each item was last copied or opened on this phone, for the "recently used" order. Kept
+     * only in this vault: never written to a backup, and changing it does not raise [dataRevision].
+     */
+    val lastUsed: Map<UUID, Instant> = emptyMap(),
 ) {
     /** Highest data revision whose backup was confirmed as saved. */
     val lastSavedBackupRevision: Long?
@@ -91,7 +96,8 @@ class VaultDataException(message: String) : Exception(message)
 
 /** Binary encoding of the vault body. Versioned separately from the file container. */
 object VaultDataCodec {
-    private const val BODY_VERSION = 1
+    /** Version 2 adds the "last used" table at the end. Version 1 bodies are still read. */
+    private const val BODY_VERSION = 2
     private const val MAX_ITEMS = 100_000
     private const val MAX_STRING_BYTES = 4 * 1024 * 1024
 
@@ -123,6 +129,11 @@ object VaultDataCodec {
                 writeBoolean(b.locationName != null); if (b.locationName != null) str(b.locationName)
                 writeByte(when (b.readBackOk) { null -> 0; true -> 1; false -> 2 })
             }
+            // Only entries for items that still exist.
+            val ids = data.items.mapTo(HashSet()) { it.id }
+            val used = data.lastUsed.filterKeys { it in ids }
+            writeInt(used.size)
+            for ((id, at) in used) { uuid(id); instant(at) }
         }
         return bytes.toByteArray()
     }
@@ -131,7 +142,8 @@ object VaultDataCodec {
     fun decode(bytes: ByteArray): VaultData {
         try {
             val input = DataInputStream(ByteArrayInputStream(bytes))
-            if (input.readUnsignedShort() != BODY_VERSION) throw VaultDataException("unsupported body version")
+            val version = input.readUnsignedShort()
+            if (version != 1 && version != BODY_VERSION) throw VaultDataException("unsupported body version")
             val revision = input.readLong()
             val code = input.str()
             val confirmed = input.readBoolean()
@@ -158,8 +170,9 @@ object VaultDataCodec {
                     readBackOk = when (input.readUnsignedByte()) { 0 -> null; 1 -> true; 2 -> false; else -> throw VaultDataException("bad flag") },
                 )
             }
+            val lastUsed = if (version >= 2) List(input.count()) { input.uuid() to input.instant() }.toMap() else emptyMap()
             if (input.available() != 0) throw VaultDataException("trailing bytes")
-            return VaultData(revision, code, confirmed, items, backups)
+            return VaultData(revision, code, confirmed, items, backups, lastUsed)
         } catch (e: EOFException) {
             throw VaultDataException("truncated body")
         }
