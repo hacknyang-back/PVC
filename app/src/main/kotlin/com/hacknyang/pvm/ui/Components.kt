@@ -113,6 +113,7 @@ fun Page(
     title: String,
     busy: Boolean,
     bottom: @Composable ColumnScope.() -> Unit,
+    actions: @Composable () -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val keyboardUp = WindowInsets.isImeVisible
@@ -123,7 +124,11 @@ fun Page(
             }
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Spacer(Modifier.height(12.dp))
-                Text(title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
+                // Actions such as "edit" or "lock" sit at the top right, away from the everyday buttons.
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f).semantics { heading() })
+                    actions()
+                }
                 content()
                 if (busy) Text(stringResource(R.string.busy_working), color = MaterialTheme.colorScheme.primary)
                 Spacer(Modifier.height(8.dp))

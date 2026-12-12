@@ -48,6 +48,8 @@ enum class HomeFilter { ALL, FAVORITE, LOGIN, LIFE, DEVICE, NOTE }
 
 enum class BioReason { FIRST, CHANGED, REBOUND, FROM_HOME }
 
+enum class CopyWhat { USERNAME, PASSWORD }
+
 /** Messages the screens can show. Each maps to one string resource. */
 enum class Notice {
     PASSWORD_WRONG,
@@ -70,7 +72,7 @@ enum class Notice {
 const val PRINTED_CHECK_GROUPS = 3
 
 class HomeSummary(
-    /** Items outside the trash, sorted by title. */
+    /** Items outside the trash: favourites first, then by title. */
     val items: List<VaultItem>,
     val trashCount: Int,
     val cardConfirmed: Boolean,
@@ -186,8 +188,8 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     var query: String by mutableStateOf("")
     var filter: HomeFilter by mutableStateOf(HomeFilter.ALL)
 
-    /** True for a moment after a copy, to show the "copied" line. */
-    var copied: Boolean by mutableStateOf(false)
+    /** What was copied last, to show the "copied" line; null when nothing is to be shown. */
+    var copied: CopyWhat? by mutableStateOf(null)
         private set
 
     /** True right after a save has reached the disk. */
@@ -294,7 +296,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         failuresInARow = 0
         query = ""
         filter = HomeFilter.ALL
-        copied = false
+        copied = null
         justSaved = false
         restoreJob = null
         holdingForPrint = false
@@ -478,7 +480,8 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     /** Worker thread. */
     private fun home(): Screen.Home {
         val data = session.data()
-        val active = data.items.filter { it.trashedAt == null }.sortedBy { it.title.lowercase() }
+        // Favourites first, then by name.
+        val active = data.items.filter { it.trashedAt == null }.sortedWith(compareBy({ !it.favorite }, { it.title.lowercase() }))
         return Screen.Home(
             HomeSummary(
                 items = active,
@@ -600,10 +603,17 @@ class AppModel(app: Application) : AndroidViewModel(app) {
 
     // --- items ---
 
-    fun goHome() = work { show(home()) }
+    fun goHome() = work {
+        val next = home()
+        val ui: () -> Unit = {
+            copied = null
+            screen = next
+        }
+        ui
+    }
 
     fun openItem(item: VaultItem) {
-        copied = false
+        copied = null
         justSaved = false
         screen = Screen.ItemView(item)
     }
@@ -620,7 +630,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         session.saveItem(item)
         val stored = Screen.ItemView(session.data().items.first { it.id == item.id })
         val ui: () -> Unit = {
-            copied = false
+            copied = null
             justSaved = true
             screen = stored
         }
@@ -655,6 +665,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     // --- clipboard ---
 
     private val clearClipboard = Runnable {
+        copied = null
         val clipboard = getApplication<Application>().getSystemService(ClipboardManager::class.java)
         // In the background Android hides the clipboard from this app, so it cannot tell whether the
         // copied text is still there. It is cleared in that case too: leaving a password behind is
@@ -666,11 +677,11 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Only on the owner's tap. Marked sensitive so the system does not preview it (Android 13 and later). */
-    fun copy(text: String) {
+    fun copy(text: String, what: CopyWhat) {
         val clip = ClipData.newPlainText(CLIP_LABEL, text)
         clip.description.extras = PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE", true) }
         getApplication<Application>().getSystemService(ClipboardManager::class.java).setPrimaryClip(clip)
-        copied = true
+        copied = what
         main.removeCallbacks(clearClipboard)
         main.postDelayed(clearClipboard, CLIP_CLEAR_MS)
     }

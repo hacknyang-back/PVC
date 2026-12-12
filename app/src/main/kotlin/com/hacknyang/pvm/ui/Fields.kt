@@ -9,7 +9,12 @@ import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Surface
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -33,7 +38,7 @@ enum class FieldKind { PLAIN, MULTILINE, PASSWORD_HIDDEN, PASSWORD_SHOWN }
  * A keyboard app can ignore the request; that limit is stated in the threat model.
  */
 @Composable
-fun SecretField(label: String, value: String, kind: FieldKind, modifier: Modifier = Modifier, onChange: (String) -> Unit) {
+fun SecretField(label: String, value: String, kind: FieldKind, modifier: Modifier = Modifier, hint: String? = null, onChange: (String) -> Unit) {
     val changed = rememberUpdatedState(onChange)
     val textColor = MaterialTheme.colorScheme.onSurface.toArgb()
     val hintColor = MaterialTheme.colorScheme.onSurfaceVariant.toArgb()
@@ -56,6 +61,7 @@ fun SecretField(label: String, value: String, kind: FieldKind, modifier: Modifie
                         EditorInfo.IME_FLAG_NO_FULLSCREEN
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
                     contentDescription = label
+                    if (hint != null) this.hint = hint
                     setText(value)
                     addTextChangedListener(object : TextWatcher {
                         override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
@@ -88,5 +94,18 @@ fun SecretField(label: String, value: String, kind: FieldKind, modifier: Modifie
                 }
             },
         )
+    }
+}
+
+/** The big search box at the top of home. Same flags as every other field (no learning, no autofill). */
+@Composable
+fun SearchBox(label: String, hint: String, value: String, onChange: (String) -> Unit) {
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(2.dp, MaterialTheme.colorScheme.primary),
+        color = MaterialTheme.colorScheme.surface,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        SecretField("🔍 $label", value, FieldKind.PLAIN, Modifier.padding(horizontal = 12.dp, vertical = 8.dp), hint = hint, onChange = onChange)
     }
 }

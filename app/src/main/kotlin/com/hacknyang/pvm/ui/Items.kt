@@ -1,7 +1,18 @@
 package com.hacknyang.pvm.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.runtime.mutableIntStateOf
+import com.hacknyang.pvm.policy.KoreanSearch
+import com.hacknyang.pvm.policy.PasswordGenerator
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -67,11 +78,12 @@ private fun HomeFilter.accepts(item: VaultItem): Boolean = when (this) {
     HomeFilter.NOTE -> item.kind == ItemKind.NOTE
 }
 
-/** Search looks at the name, the id and the address only. Passwords and notes are never searched. */
-private fun VaultItem.matches(query: String): Boolean {
-    val q = query.trim()
-    return q.isEmpty() || title.contains(q, ignoreCase = true) || username.contains(q, ignoreCase = true) || url.contains(q, ignoreCase = true)
-}
+/**
+ * Search looks at the name, the id and the address only. Passwords and notes are never searched.
+ * Korean initial consonants work ("ㄴㅇㅂ" finds 네이버).
+ */
+private fun VaultItem.matches(query: String): Boolean =
+    query.isBlank() || KoreanSearch.matches(title, query) || KoreanSearch.matches(username, query) || KoreanSearch.matches(url, query)
 
 @Composable
 private fun StatusLine(ok: Boolean, text: String) {
@@ -79,28 +91,90 @@ private fun StatusLine(ok: Boolean, text: String) {
     Text((if (ok) "✓ " else "! ") + text, style = MaterialTheme.typography.bodyLarge, color = if (ok) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error)
 }
 
+/** One line of warning at the top of home. Tapping it goes to the fix. */
 @Composable
-private fun ItemRow(item: VaultItem, onClick: () -> Unit) {
-    val favorite = stringResource(R.string.home_favorite_mark)
-    val kind = stringResource(kindLabel(item.kind))
+private fun WarningStrip(text: String, enabled: Boolean, onClick: () -> Unit) {
     Surface(
         shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 64.dp)
-            .clickable(role = Role.Button, onClick = onClick)
-            .semantics(mergeDescendants = true) {
-                contentDescription = listOfNotNull(item.title, item.username.ifEmpty { null }, kind, favorite.takeIf { item.favorite }).joinToString(", ")
-            },
+        color = MaterialTheme.colorScheme.errorContainer,
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(enabled = enabled, role = Role.Button, onClick = onClick),
     ) {
-        Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
-            Text((if (item.favorite) "★ " else "") + item.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Text(
-                listOfNotNull(kind, item.username.ifEmpty { null }).joinToString(" · "),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        Text(text, Modifier.padding(horizontal = 14.dp, vertical = 12.dp), color = MaterialTheme.colorScheme.onErrorContainer, style = MaterialTheme.typography.bodyLarge)
+    }
+}
+
+/** The line shown after a copy, at the bottom of the page where the thumb is. */
+@Composable
+internal fun CopiedLine(model: AppModel) {
+    when (model.copied) {
+        CopyWhat.PASSWORD -> Info(stringResource(R.string.copied_password))
+        CopyWhat.USERNAME -> Info(stringResource(R.string.copied_username))
+        null -> {}
+    }
+}
+
+/**
+ * A row of the home list. Tapping the row opens the item; the button on the right copies the
+ * password straight away, the thing people open the app for. A long press offers the other copies.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun ItemRow(model: AppModel, item: VaultItem) {
+    val favorite = stringResource(R.string.home_favorite_mark)
+    val kind = stringResource(kindLabel(item.kind))
+    var menu by remember { mutableStateOf(false) }
+    val canCopyPassword = item.kind.hasPassword && item.password.isNotEmpty()
+    val canCopyUsername = item.kind.hasUsername && item.username.isNotEmpty()
+    Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 64.dp)
+                        .combinedClickable(
+                            role = Role.Button,
+                            onClick = { model.openItem(item) },
+                            onLongClick = { if (canCopyPassword || canCopyUsername) menu = true },
+                        )
+                        .semantics(mergeDescendants = true) {
+                            contentDescription = listOfNotNull(item.title, item.username.ifEmpty { null }, kind, favorite.takeIf { item.favorite }).joinToString(", ")
+                        }
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                ) {
+                    Text((if (item.favorite) "★ " else "") + item.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(
+                        listOfNotNull(item.username.ifEmpty { null }, kind.takeIf { item.username.isEmpty() }).joinToString(" · "),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    if (canCopyUsername) {
+                        DropdownMenuItem(text = { Text(stringResource(R.string.home_menu_copy_username)) }, onClick = {
+                            menu = false
+                            model.copy(item.username, CopyWhat.USERNAME)
+                        })
+                    }
+                    if (canCopyPassword) {
+                        DropdownMenuItem(text = { Text(stringResource(R.string.home_menu_copy_password)) }, onClick = {
+                            menu = false
+                            model.copy(item.password, CopyWhat.PASSWORD)
+                        })
+                    }
+                    DropdownMenuItem(text = { Text(stringResource(R.string.home_menu_open)) }, onClick = {
+                        menu = false
+                        model.openItem(item)
+                    })
+                }
+            }
+            if (canCopyPassword) {
+                val label = stringResource(R.string.home_copy_password_label, item.title)
+                FilledTonalButton(
+                    onClick = { model.copy(item.password, CopyWhat.PASSWORD) },
+                    modifier = Modifier.padding(end = 8.dp).heightIn(min = 48.dp).semantics { contentDescription = label },
+                ) { Text(stringResource(R.string.home_copy_password)) }
+            }
         }
     }
 }
@@ -112,22 +186,26 @@ internal fun HomeScreen(model: AppModel, summary: HomeSummary) {
     var choosingKind by remember { mutableStateOf(false) }
     var backupIntro by remember { mutableStateOf(false) }
     BackHandler { model.lock(byOwner = true) }
+    val lastBackup = summary.lastBackup?.savedAt?.let { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(it.toEpochMilli())) }
     Page(
         stringResource(R.string.home_title),
         busy = model.busy,
+        actions = { TextButton({ model.lock(byOwner = true) }) { Text("🔒 " + stringResource(R.string.home_lock)) } },
         bottom = {
+            CopiedLine(model)
             BigButton(stringResource(R.string.home_add), enabled = !model.busy) { choosingKind = true }
-            QuietButton(stringResource(R.string.home_lock)) { model.lock(byOwner = true) }
         },
     ) {
-        if (!summary.cardConfirmed) {
-            Warning(stringResource(R.string.home_card_missing_title) + "\n" + stringResource(R.string.home_card_missing_body))
-            BigButton(stringResource(R.string.home_card_missing_action), enabled = !model.busy) { model.openCardIntro() }
+        // One line each, most important first. The full state is at the bottom of the page.
+        when {
+            !summary.cardConfirmed -> WarningStrip(stringResource(R.string.home_strip_card), !model.busy) { model.openCardIntro() }
+            lastBackup == null -> WarningStrip(stringResource(R.string.home_strip_backup_none), !model.busy) { backupIntro = true }
+            summary.changedSinceBackup -> WarningStrip(stringResource(R.string.home_strip_backup_changed), !model.busy) { backupIntro = true }
         }
         if (summary.items.isEmpty()) {
             Body(stringResource(R.string.home_empty))
         } else {
-            SecretField(stringResource(R.string.home_search), model.query, FieldKind.PLAIN) { model.query = it }
+            SearchBox(stringResource(R.string.home_search), stringResource(R.string.home_search_hint), model.query) { model.query = it }
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for ((filter, label) in listOf(
                     HomeFilter.ALL to R.string.home_filter_all,
@@ -147,11 +225,12 @@ internal fun HomeScreen(model: AppModel, summary: HomeSummary) {
             }
             val shown = summary.items.filter { model.filter.accepts(it) && it.matches(model.query) }
             if (shown.isEmpty()) Body(stringResource(R.string.home_no_match))
-            for (item in shown) ItemRow(item) { model.openItem(item) }
+            for (item in shown) ItemRow(model, item)
         }
         if (summary.trashCount > 0) {
             LinkButton(stringResource(R.string.home_trash, summary.trashCount), enabled = !model.busy) { model.openTrash() }
         }
+        Spacer(Modifier.heightIn(min = 16.dp))
         Text(stringResource(R.string.home_status_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         StatusLine(summary.deviceBound, stringResource(if (summary.deviceBound) R.string.home_status_bound else R.string.home_status_unbound))
         StatusLine(summary.cardConfirmed, stringResource(if (summary.cardConfirmed) R.string.home_status_card_ok else R.string.home_status_card_missing))
@@ -159,7 +238,6 @@ internal fun HomeScreen(model: AppModel, summary: HomeSummary) {
             (if (summary.bioOn) "✓ " else "- ") + stringResource(if (summary.bioOn) R.string.home_status_bio_on else R.string.home_status_bio_off),
             style = MaterialTheme.typography.bodyLarge,
         )
-        val lastBackup = summary.lastBackup?.savedAt?.let { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(it.toEpochMilli())) }
         when {
             !summary.cardConfirmed -> StatusLine(false, stringResource(R.string.backup_status_need_card))
             lastBackup == null -> StatusLine(false, stringResource(R.string.backup_status_none))
@@ -254,16 +332,47 @@ private fun SmallButton(text: String, modifier: Modifier = Modifier, onClick: ()
     OutlinedButton(onClick, modifier.heightIn(min = 48.dp)) { Text(text) }
 }
 
+/** A value that copies itself when tapped, with the hint written next to it. */
+@Composable
+private fun CopyBox(value: String, hidden: Boolean, spokenWhenHidden: String, onCopy: () -> Unit, trailing: @Composable () -> Unit = {}) {
+    val hint = stringResource(R.string.item_tap_to_copy)
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(
+                Modifier
+                    .weight(1f)
+                    .heightIn(min = 56.dp)
+                    .clickable(role = Role.Button, onClickLabel = hint, onClick = onCopy)
+                    .semantics(mergeDescendants = true) { if (hidden) contentDescription = spokenWhenHidden }
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+            ) {
+                Text(
+                    if (hidden) "••••••••" else value,
+                    style = if (hidden) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleMedium,
+                    fontFamily = if (hidden) FontFamily.Monospace else null,
+                )
+                Text(hint, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+            }
+            trailing()
+        }
+    }
+}
+
 @Composable
 internal fun ItemViewScreen(model: AppModel, item: VaultItem) {
     var shown by remember(item) { mutableStateOf(false) }
-    var askTrash by remember { mutableStateOf(false) }
     BackHandler { model.goHome() }
     Page(
         item.title,
         busy = model.busy,
+        // Editing sits at the top right, away from the copy buttons people use every day.
+        actions = { TextButton({ model.editItem(item) }, enabled = !model.busy) { Text("✎ " + stringResource(R.string.item_edit)) } },
         bottom = {
-            BigButton(stringResource(R.string.item_edit), enabled = !model.busy) { model.editItem(item) }
+            CopiedLine(model)
             QuietButton(stringResource(R.string.action_back), enabled = !model.busy) { model.goHome() }
         },
     ) {
@@ -271,28 +380,18 @@ internal fun ItemViewScreen(model: AppModel, item: VaultItem) {
         if (model.justSaved) Info(stringResource(R.string.item_saved))
         if (item.kind.hasUsername && item.username.isNotEmpty()) {
             Labeled(stringResource(R.string.item_username)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(item.username, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                    SmallButton(stringResource(R.string.item_copy)) { model.copy(item.username) }
-                }
+                CopyBox(item.username, hidden = false, spokenWhenHidden = "", onCopy = { model.copy(item.username, CopyWhat.USERNAME) })
             }
         }
         if (item.kind.hasPassword && item.password.isNotEmpty()) {
-            val hidden = stringResource(R.string.item_hidden_password)
             Labeled(stringResource(R.string.item_password)) {
-                Text(
-                    if (shown) item.password else "••••••••",
-                    Modifier.fillMaxWidth().semantics { if (!shown) contentDescription = hidden },
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontFamily = FontFamily.Monospace,
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SmallButton(stringResource(if (shown) R.string.item_hide else R.string.item_show), Modifier.weight(1f)) { shown = !shown }
-                    SmallButton(stringResource(R.string.item_copy), Modifier.weight(1f)) { model.copy(item.password) }
+                CopyBox(item.password, hidden = !shown, spokenWhenHidden = stringResource(R.string.item_hidden_password), onCopy = { model.copy(item.password, CopyWhat.PASSWORD) }) {
+                    TextButton({ shown = !shown }, Modifier.padding(end = 4.dp).heightIn(min = 48.dp)) {
+                        Text(stringResource(if (shown) R.string.item_hide else R.string.item_show))
+                    }
                 }
             }
         }
-        if (model.copied) Info(stringResource(R.string.item_copied))
         if (item.kind.hasUrl && item.url.isNotEmpty()) {
             Labeled(stringResource(R.string.item_url)) { Text(item.url, style = MaterialTheme.typography.bodyLarge) }
         }
@@ -303,25 +402,65 @@ internal fun ItemViewScreen(model: AppModel, item: VaultItem) {
             Text(stringResource(R.string.item_history, item.history.size), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         NoticeBox(model)
-        LinkButton(stringResource(if (item.favorite) R.string.item_favorite_off else R.string.item_favorite_on), enabled = !model.busy) {
+        LinkButton((if (item.favorite) "☆ " else "★ ") + stringResource(if (item.favorite) R.string.item_favorite_off else R.string.item_favorite_on), enabled = !model.busy) {
             model.setFavorite(item, !item.favorite)
         }
-        LinkButton(stringResource(R.string.item_to_trash), enabled = !model.busy) { askTrash = true }
     }
-    if (askTrash) {
-        AlertDialog(
-            onDismissRequest = { askTrash = false },
-            title = { Text(stringResource(R.string.item_trash_title)) },
-            text = { Text(stringResource(R.string.item_trash_body, item.title)) },
-            confirmButton = {
-                TextButton({
-                    askTrash = false
-                    model.moveToTrash(item)
-                }) { Text(stringResource(R.string.item_to_trash)) }
-            },
-            dismissButton = { TextButton({ askTrash = false }) { Text(stringResource(R.string.action_cancel)) } },
-        )
-    }
+}
+
+/** Picks a generated password. What it shows lives only in this dialog. */
+@Composable
+private fun GeneratorDialog(onUse: (String) -> Unit, onClose: () -> Unit) {
+    var style by remember { mutableStateOf(PasswordGenerator.Style.STRONG) }
+    var length by remember { mutableIntStateOf(PasswordGenerator.Style.STRONG.defaultLength) }
+    var made by remember { mutableStateOf(PasswordGenerator.generate(style, length)) }
+    val remake = { made = PasswordGenerator.generate(style, length) }
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(stringResource(R.string.gen_title)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
+                    Text(made, Modifier.padding(14.dp), style = MaterialTheme.typography.titleLarge, fontFamily = FontFamily.Monospace)
+                }
+                for ((option, label) in listOf(
+                    PasswordGenerator.Style.STRONG to R.string.gen_strong,
+                    PasswordGenerator.Style.EASY to R.string.gen_easy,
+                    PasswordGenerator.Style.DIGITS to R.string.gen_digits,
+                )) {
+                    FilterChip(
+                        selected = style == option,
+                        onClick = {
+                            style = option
+                            length = option.defaultLength
+                            remake()
+                        },
+                        label = { Text(stringResource(label)) },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    )
+                }
+                if (style == PasswordGenerator.Style.DIGITS) Text(stringResource(R.string.gen_digits_note), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.gen_length, length), Modifier.weight(1f))
+                    SmallButton(stringResource(R.string.gen_shorter)) {
+                        if (length > style.minLength) {
+                            length--
+                            remake()
+                        }
+                    }
+                    SmallButton(stringResource(R.string.gen_longer)) {
+                        if (length < style.maxLength) {
+                            length++
+                            remake()
+                        }
+                    }
+                }
+                SmallButton(stringResource(R.string.gen_again), Modifier.fillMaxWidth()) { remake() }
+            }
+        },
+        confirmButton = { TextButton({ onUse(made) }) { Text(stringResource(R.string.gen_use)) } },
+        dismissButton = { TextButton(onClose) { Text(stringResource(R.string.action_cancel)) } },
+    )
 }
 
 @Composable
@@ -332,6 +471,10 @@ internal fun ItemEditScreen(model: AppModel, screen: Screen.ItemEdit) {
     var shown by remember(screen) { mutableStateOf(original == null) }
     var needTitle by remember(screen) { mutableStateOf(false) }
     var askDiscard by remember(screen) { mutableStateOf(false) }
+    var askTrash by remember(screen) { mutableStateOf(false) }
+    var generating by remember(screen) { mutableStateOf(false) }
+    // A new item asks only for the essentials; address and notes open on request.
+    var more by remember(screen) { mutableStateOf(original != null || draft.url.isNotEmpty() || draft.notes.isNotEmpty()) }
     val leave = { if (original != null) model.openItem(original) else model.goHome() }
     val back = { if (draft.differsFrom(original)) askDiscard = true else leave() }
     BackHandler(onBack = back)
@@ -376,11 +519,48 @@ internal fun ItemEditScreen(model: AppModel, screen: Screen.ItemEdit) {
                 draft.password,
                 if (shown) FieldKind.PASSWORD_SHOWN else FieldKind.PASSWORD_HIDDEN,
             ) { draft.password = it }
-            SmallButton(stringResource(if (shown) R.string.item_hide else R.string.item_show)) { shown = !shown }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SmallButton(stringResource(if (shown) R.string.item_hide else R.string.item_show), Modifier.weight(1f)) { shown = !shown }
+                SmallButton(stringResource(R.string.gen_action), Modifier.weight(1f)) { generating = true }
+            }
         }
-        if (kind.hasUrl) SecretField(stringResource(R.string.item_url), draft.url, FieldKind.PLAIN) { draft.url = it }
-        SecretField(stringResource(R.string.item_notes), draft.notes, FieldKind.MULTILINE) { draft.notes = it }
+        if (more) {
+            if (kind.hasUrl) SecretField(stringResource(R.string.item_url), draft.url, FieldKind.PLAIN) { draft.url = it }
+            SecretField(stringResource(R.string.item_notes), draft.notes, FieldKind.MULTILINE) { draft.notes = it }
+        } else {
+            LinkButton("+ " + stringResource(R.string.item_more_fields)) { more = true }
+        }
         NoticeBox(model)
+        // Moving to the trash is kept at the far end of the edit page, never next to copy or edit.
+        if (original != null) {
+            Spacer(Modifier.heightIn(min = 24.dp))
+            TextButton({ askTrash = true }, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = !model.busy) {
+                Text(stringResource(R.string.item_to_trash), color = MaterialTheme.colorScheme.error)
+            }
+        }
+    }
+    if (generating) {
+        GeneratorDialog(
+            onUse = {
+                draft.password = it
+                generating = false
+            },
+            onClose = { generating = false },
+        )
+    }
+    if (askTrash && original != null) {
+        AlertDialog(
+            onDismissRequest = { askTrash = false },
+            title = { Text(stringResource(R.string.item_trash_title)) },
+            text = { Text(stringResource(R.string.item_trash_body, original.title)) },
+            confirmButton = {
+                TextButton({
+                    askTrash = false
+                    model.moveToTrash(original)
+                }) { Text(stringResource(R.string.item_to_trash)) }
+            },
+            dismissButton = { TextButton({ askTrash = false }) { Text(stringResource(R.string.action_cancel)) } },
+        )
     }
     if (askDiscard) {
         AlertDialog(
