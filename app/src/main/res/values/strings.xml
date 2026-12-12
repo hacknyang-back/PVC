@@ -154,15 +154,15 @@
     <string name="home_previous_body">금고 파일에 문제가 있어서 바로 전에 저장된 상태로 열었어요. 마지막 저장 하나가 반영되지 않았을 수 있어요.</string>
 
     <string name="home_search">찾기</string>
-    <string name="home_search_hint">이름, 아이디, 주소 (ㄴㅇㅂ처럼 초성도 돼요)</string>
+    <string name="home_search_hint">이름·아이디·초성으로 찾기</string>
     <string name="home_copy_password">복사</string>
     <string name="home_copy_password_label">%1$s 비밀번호 복사</string>
     <string name="home_menu_copy_username">아이디 복사</string>
     <string name="home_menu_copy_password">비밀번호 복사</string>
     <string name="home_menu_open">열어 보기</string>
-    <string name="home_strip_card">! 복구 카드를 아직 확인하지 않았어요. 눌러서 만들기</string>
-    <string name="home_strip_backup_none">! 아직 백업이 없어요. 눌러서 백업하기</string>
-    <string name="home_strip_backup_changed">! 마지막 백업 뒤에 바뀐 내용이 있어요. 눌러서 백업하기</string>
+    <string name="home_strip_card">복구 카드를 아직 확인하지 않았어요. 눌러서 만들기</string>
+    <string name="home_strip_backup_none">아직 백업이 없어요. 눌러서 백업하기</string>
+    <string name="home_strip_backup_changed">마지막 백업 뒤에 바뀐 내용이 있어요. 눌러서 백업하기</string>
     <string name="copied_password">비밀번호를 복사했어요. 30초 뒤에 지우기를 시도해요.</string>
     <string name="copied_username">아이디를 복사했어요. 30초 뒤에 지우기를 시도해요.</string>
     <string name="item_tap_to_copy">눌러서 복사</string>
@@ -294,8 +294,9 @@
     <string name="change_new_title">새 금고 비밀번호 정하기</string>
     <string name="change_new_body">앞으로 쓸 새 금고 비밀번호를 8자리 이상으로 정해 주세요. 지문으로 열기와 복구 카드는 그대로예요.</string>
     <string name="change_done">금고 비밀번호를 바꿨어요. 다음부터 새 비밀번호로 열어 주세요.</string>
-    <string name="home_sort_recent">↕ 최근 쓴 순 (누르면 가나다순)</string>
-    <string name="home_sort_name">↕ 가나다순 (누르면 최근 쓴 순)</string>
+    <string name="home_sort_recent">최근 쓴 순</string>
+    <string name="home_sort_name">가나다순</string>
+    <string name="home_sort_label">보는 순서 바꾸기</string>
     <string name="home_settings_short">설정</string>
     <string name="settings_restore">복구 연습과 되돌리기</string>
     <string name="practice_action">복구 연습하기</string>
@@ -311,11 +312,13 @@
     <string name="restore_archive_goes_title">보관 중인 이전 금고가 지워져요</string>
     <string name="restore_archive_goes_body">이전에 되돌리면서 보관해 둔 금고가 하나 있어요. 보관은 하나만 할 수 있어서, 계속하면 그 금고는 지워지고 다시 살릴 수 없어요.\n\n지금 금고는 새로 보관돼요.</string>
     <string name="restore_archive_goes_confirm">지우고 계속하기</string>
-    <string name="archive_kept_line">보관 중인 이전 금고가 하나 있어요.</string>
+    <string name="archive_kept_line">보관 중인 이전 금고</string>
     <string name="archive_revert_action">이전 금고로 되돌리기</string>
     <string name="archive_revert_body">지금 금고와 보관 중인 이전 금고를 맞바꿔요. 지금 금고는 지워지지 않고 보관돼요.\n\n바꾼 뒤에는 금고가 잠기고, 이전 금고의 비밀번호(또는 그 금고의 복구 카드)로 열어요.</string>
     <string name="archive_revert_confirm">맞바꾸기</string>
     <string name="archive_delete_action">보관 중인 이전 금고 지우기</string>
     <string name="archive_delete_body">지우면 그 금고는 다시 살릴 수 없어요. 지금 금고는 그대로예요.</string>
     <string name="archive_delete_confirm">지우기</string>
+    <string name="brand_product" translatable="false">Vault (볼트)</string>
+    <string name="brand_tag">비밀번호·금고</string>
 </resources>

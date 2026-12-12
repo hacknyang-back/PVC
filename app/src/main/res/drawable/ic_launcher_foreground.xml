@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 금고냥 (HackNyang PVC Vault): the series robot cat with a padlock badge. Same shapes as Mascot() in Brand.kt. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <group android:translateX="24" android:translateY="22" android:scaleX="0.6" android:scaleY="0.6">
+        <path android:fillColor="#9BA3B3" android:pathData="M8,46 L14,4 L44,26 Z" />
+        <path android:fillColor="#9BA3B3" android:pathData="M92,46 L86,4 L56,26 Z" />
+        <path android:fillColor="#FF8A1F" android:pathData="M17,36 L20,15 L36,26 Z" />
+        <path android:fillColor="#FF8A1F" android:pathData="M83,36 L80,15 L64,26 Z" />
+        <path android:fillColor="#9BA3B3" android:pathData="M36,22 H64 A30,30 0 0 1 94,52 V58 A30,30 0 0 1 64,88 H36 A30,30 0 0 1 6,58 V52 A30,30 0 0 1 36,22 Z" />
+        <path android:fillColor="#C3C9D4" android:pathData="M36,20 H64 A30,30 0 0 1 94,50 V52 A30,30 0 0 1 64,82 H36 A30,30 0 0 1 6,52 V50 A30,30 0 0 1 36,20 Z" />
+        <path android:fillColor="#151B27" android:pathData="M29,38 H71 A15,15 0 0 1 71,68 H29 A15,15 0 0 1 29,38 Z" />
+        <path android:fillColor="#FF8A1F" android:pathData="M25.5,53 a8.5,8.5 0 1 0 17,0 a8.5,8.5 0 1 0 -17,0 Z" />
+        <path android:fillColor="#FF8A1F" android:pathData="M57.5,53 a8.5,8.5 0 1 0 17,0 a8.5,8.5 0 1 0 -17,0 Z" />
+        <path android:fillColor="#FFFFFF" android:pathData="M29.3,50.5 a2.2,2.2 0 1 0 4.4,0 a2.2,2.2 0 1 0 -4.4,0 Z" />
+        <path android:fillColor="#FFFFFF" android:pathData="M61.3,50.5 a2.2,2.2 0 1 0 4.4,0 a2.2,2.2 0 1 0 -4.4,0 Z" />
+        <path android:fillColor="#111827" android:pathData="M61,80 a19,19 0 1 0 38,0 a19,19 0 1 0 -38,0 Z" />
+        <path android:fillColor="#FF8A1F" android:pathData="M64,80 a16,16 0 1 0 32,0 a16,16 0 1 0 -32,0 Z" />
+        <path android:strokeColor="#FFFFFF" android:strokeWidth="3" android:strokeLineCap="round" android:pathData="M74,75 V73 A6,6 0 0 1 86,73 V75" />
+        <path android:fillColor="#FFFFFF" android:pathData="M73.5,74 H86.5 A3,3 0 0 1 89.5,77 V86 A3,3 0 0 1 86.5,89 H73.5 A3,3 0 0 1 70.5,86 V77 A3,3 0 0 1 73.5,74 Z" />
+        <path android:fillColor="#FF8A1F" android:pathData="M77.8,80 a2.2,2.2 0 1 0 4.4,0 a2.2,2.2 0 1 0 -4.4,0 Z" />
+        <path android:strokeColor="#FF8A1F" android:strokeWidth="2.2" android:strokeLineCap="round" android:pathData="M80,80 V85" />
+    </group>
+</vector>

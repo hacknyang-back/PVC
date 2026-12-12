@@ -1,6 +1,21 @@
 package com.hacknyang.pvm.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -67,25 +82,45 @@ import com.hacknyang.pvm.R
 import com.hacknyang.pvm.policy.RecoveryCode
 
 private val Light = lightColorScheme(
-    primary = Color(0xFF1F5E5B),
+    primary = Brand.AccentDeep,
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFCDE8E4),
-    onPrimaryContainer = Color(0xFF06302E),
-    secondaryContainer = Color(0xFFE2E7E6),
-    onSecondaryContainer = Color(0xFF1B2A29),
-    background = Color(0xFFFAFAF7),
-    surface = Color(0xFFFAFAF7),
-    surfaceVariant = Color(0xFFE9ECEA),
-    error = Color(0xFFB3261E),
-    errorContainer = Color(0xFFF9DEDC),
-    onErrorContainer = Color(0xFF410E0B),
+    primaryContainer = Brand.AccentMist,
+    onPrimaryContainer = Color(0xFF5A2600),
+    secondaryContainer = Color(0xFFEEF0F5),
+    onSecondaryContainer = Brand.Ink,
+    background = Brand.Page,
+    onBackground = Brand.Ink,
+    surface = Brand.Card,
+    onSurface = Brand.Ink,
+    surfaceVariant = Color(0xFFF0F2F7),
+    onSurfaceVariant = Brand.Slate,
+    surfaceContainerHigh = Brand.Card,
+    outline = Color(0xFFC8CDD8),
+    outlineVariant = Brand.Line,
+    error = Brand.Danger,
+    errorContainer = Brand.DangerMist,
+    onErrorContainer = Color(0xFF6B1515),
 )
 
 private val Dark = darkColorScheme(
-    primary = Color(0xFF8FD3CC),
-    onPrimary = Color(0xFF003734),
-    primaryContainer = Color(0xFF1F4F4C),
-    onPrimaryContainer = Color(0xFFCDE8E4),
+    primary = Brand.Accent,
+    onPrimary = Brand.Night,
+    primaryContainer = Color(0xFF3A2210),
+    onPrimaryContainer = Color(0xFFFFDDBF),
+    secondaryContainer = Color(0xFF232C40),
+    onSecondaryContainer = Color(0xFFE8EBF2),
+    background = Color(0xFF0C111C),
+    onBackground = Color(0xFFE8EBF2),
+    surface = Color(0xFF161D2C),
+    onSurface = Color(0xFFE8EBF2),
+    surfaceVariant = Color(0xFF1F2738),
+    onSurfaceVariant = Color(0xFFA6AEC0),
+    surfaceContainerHigh = Color(0xFF1C2435),
+    outline = Color(0xFF3A4459),
+    outlineVariant = Color(0xFF2A3345),
+    error = Color(0xFFFF8A80),
+    errorContainer = Color(0xFF3D1616),
+    onErrorContainer = Color(0xFFFFDAD6),
 )
 
 @Composable
@@ -95,17 +130,61 @@ fun PvmTheme(content: @Composable () -> Unit) {
     // Korean reads badly when a line breaks inside a word: break between phrases where the system can.
     val korean = LineBreak.Paragraph.copy(wordBreak = LineBreak.WordBreak.Phrase)
     val type = base.copy(
-        bodyLarge = base.bodyLarge.copy(fontSize = 18.sp, lineHeight = 28.sp, lineBreak = korean),
-        bodyMedium = base.bodyMedium.copy(fontSize = 16.sp, lineHeight = 24.sp, lineBreak = korean),
-        labelLarge = base.labelLarge.copy(fontSize = 18.sp),
-        headlineSmall = base.headlineSmall.copy(fontWeight = FontWeight.Bold),
+        bodyLarge = base.bodyLarge.copy(fontSize = 17.sp, lineHeight = 26.sp, lineBreak = korean),
+        bodyMedium = base.bodyMedium.copy(fontSize = 15.sp, lineHeight = 22.sp, lineBreak = korean),
+        labelLarge = base.labelLarge.copy(fontSize = 17.sp, fontWeight = FontWeight.SemiBold),
+        titleMedium = base.titleMedium.copy(fontSize = 17.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold, lineBreak = korean),
+        titleLarge = base.titleLarge.copy(fontSize = 21.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold, lineBreak = korean),
+        headlineSmall = base.headlineSmall.copy(fontSize = 23.sp, lineHeight = 30.sp, fontWeight = FontWeight.ExtraBold, lineBreak = korean),
     )
     MaterialTheme(colorScheme = if (isSystemInDarkTheme()) Dark else Light, typography = type, content = content)
 }
 
+/** The dark band at the top of every page, as on the HackNyang series cards. */
+@Composable
+fun HeaderBand(content: @Composable ColumnScope.() -> Unit) {
+    Surface(color = Brand.Night, contentColor = Color.White, shape = RoundedCornerShape(bottomStart = 26.dp, bottomEnd = 26.dp), modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.statusBarsPadding().padding(start = 20.dp, end = 12.dp, top = 10.dp, bottom = 18.dp), content = content)
+    }
+}
+
+/** "HackNyang PVC / Vault (볼트) / Password Vault Center" with the mascot: the series' product line. */
+@Composable
+fun BrandLine(mascot: Dp = 56.dp, trailing: @Composable () -> Unit = {}) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Mascot(mascot)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                buildAnnotatedString {
+                    withStyle(SpanStyle(color = Color.White)) { append("HackNyang ") }
+                    withStyle(SpanStyle(color = Brand.Accent)) { append("PVC") }
+                },
+                fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Paw(16.dp, Brand.Accent)
+                Spacer(Modifier.width(5.dp))
+                Text(stringResource(R.string.brand_product), fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 1)
+            }
+            Text("Password Vault Center", fontSize = 12.sp, color = Color.White.copy(alpha = 0.62f), maxLines = 1)
+        }
+        trailing()
+    }
+}
+
+/** The series' outlined pill tag, in the accent colour. */
+@Composable
+fun BrandPill(text: String) {
+    Surface(shape = RoundedCornerShape(50), color = Color.Transparent, border = BorderStroke(1.5.dp, Brand.Accent)) {
+        Text(text, Modifier.padding(horizontal = 12.dp, vertical = 5.dp), color = Brand.Accent, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
 /**
- * One page: a heading, scrolling text, and a fixed area at the bottom for the keypad and buttons so
- * that they stay reachable at large font sizes.
+ * One page: the dark header band with the title (or [header] instead), scrolling content on the
+ * light page, and a fixed area at the bottom for the keypad and buttons so that they stay
+ * reachable at large font sizes.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -114,28 +193,111 @@ fun Page(
     busy: Boolean,
     bottom: @Composable ColumnScope.() -> Unit,
     actions: @Composable () -> Unit = {},
+    header: (@Composable ColumnScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val keyboardUp = WindowInsets.isImeVisible
-    Scaffold { insets ->
-        Column(Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets).imePadding().padding(horizontal = 20.dp)) {
-            Box(Modifier.fillMaxWidth().height(4.dp)) {
-                if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-            }
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Spacer(Modifier.height(12.dp))
-                // Actions such as "edit" or "lock" sit at the top right, away from the everyday buttons.
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f).semantics { heading() })
-                    actions()
+    Scaffold(contentWindowInsets = WindowInsets.navigationBars) { insets ->
+        Column(Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets).imePadding()) {
+            HeaderBand {
+                if (header != null) {
+                    header()
+                } else {
+                    // Actions such as "edit" or "lock" sit at the top right, away from the everyday buttons.
+                    Row(Modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(title, style = MaterialTheme.typography.titleLarge, color = Color.White, modifier = Modifier.weight(1f).semantics { heading() })
+                        actions()
+                    }
                 }
+            }
+            Box(Modifier.fillMaxWidth().height(3.dp)) {
+                if (busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 26.dp), color = Brand.Accent, trackColor = Color.Transparent)
+            }
+            Column(
+                Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Spacer(Modifier.height(6.dp))
                 content()
                 if (busy) Text(stringResource(R.string.busy_working), color = MaterialTheme.colorScheme.primary)
                 Spacer(Modifier.height(8.dp))
                 // With the keyboard up there is too little room to pin the buttons: they scroll with the page.
-                if (keyboardUp) Column(Modifier.padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = bottom)
+                if (keyboardUp) Column(Modifier.padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp), content = bottom)
             }
-            if (!keyboardUp) Column(Modifier.padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = bottom)
+            if (!keyboardUp) Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp), content = bottom)
+        }
+    }
+}
+
+/** A white button on the dark band: lock, settings, edit. Text with an icon, never an icon alone. */
+@Composable
+fun BandAction(text: String, icon: ImageVector, enabled: Boolean = true, onClick: () -> Unit) {
+    TextButton(onClick, enabled = enabled, colors = ButtonDefaults.textButtonColors(contentColor = Color.White), contentPadding = PaddingValues(horizontal = 10.dp)) {
+        Icon(icon, null, Modifier.size(20.dp))
+        Spacer(Modifier.width(6.dp))
+        Text(text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+/**
+ * The series card: white, a thin accent outline and a soft glow of the accent. Lists of rows go in
+ * one card with hairlines between them, never one card per row.
+ */
+@Composable
+fun SeriesCard(modifier: Modifier = Modifier, title: String? = null, content: @Composable ColumnScope.() -> Unit) {
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (title != null) {
+            Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 6.dp).semantics { heading() })
+        }
+        Surface(
+            shape = RoundedCornerShape(18.dp),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)),
+            modifier = Modifier.fillMaxWidth().shadow(10.dp, RoundedCornerShape(18.dp), ambientColor = Brand.Accent.copy(alpha = 0.35f), spotColor = Brand.Accent.copy(alpha = 0.22f)),
+        ) {
+            Column(content = content)
+        }
+    }
+}
+
+/** A row of a series card: line icon, bold title, one grey line. Hairline above unless [first]. */
+@Composable
+fun SeriesRow(
+    icon: ImageVector?,
+    title: String,
+    detail: String? = null,
+    first: Boolean = false,
+    tint: Color = MaterialTheme.colorScheme.primary,
+    titleColor: Color = MaterialTheme.colorScheme.onSurface,
+    detailColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    enabled: Boolean = true,
+    chevron: Boolean = false,
+    trailing: @Composable () -> Unit = {},
+    onClick: (() -> Unit)? = null,
+) {
+    Column {
+        if (!first) HorizontalDivider(Modifier.padding(start = if (icon != null) 68.dp else 18.dp), thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 64.dp)
+                .then(if (onClick != null) Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick) else Modifier)
+                .padding(horizontal = 18.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (icon != null) {
+                // The icon sits in a soft tile of its own colour, as on the series cards.
+                Box(Modifier.size(36.dp).background(tint.copy(alpha = 0.12f), RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
+                    Icon(icon, null, Modifier.size(22.dp), tint = if (enabled) tint else tint.copy(alpha = 0.4f))
+                }
+                Spacer(Modifier.width(14.dp))
+            }
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleMedium, color = if (enabled) titleColor else titleColor.copy(alpha = 0.4f))
+                if (detail != null) Text(detail, style = MaterialTheme.typography.bodyMedium, color = detailColor)
+            }
+            trailing()
+            if (chevron) Icon(LineIcons.ChevronRight, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -144,34 +306,47 @@ fun Page(
 fun Body(text: String) = Text(text, style = MaterialTheme.typography.bodyLarge)
 
 @Composable
-fun Warning(text: String) {
-    Surface(color = MaterialTheme.colorScheme.errorContainer, shape = RoundedCornerShape(12.dp)) {
-        Text(text, Modifier.fillMaxWidth().padding(14.dp), color = MaterialTheme.colorScheme.onErrorContainer, style = MaterialTheme.typography.bodyLarge)
+private fun Note(text: String, icon: ImageVector, fill: Color, ink: Color, mark: Color) {
+    Surface(color = fill, shape = RoundedCornerShape(14.dp)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp)) {
+            Icon(icon, null, Modifier.padding(top = 2.dp).size(22.dp), tint = mark)
+            Spacer(Modifier.width(12.dp))
+            Text(text, color = ink, style = MaterialTheme.typography.bodyLarge)
+        }
     }
 }
 
 @Composable
-fun Info(text: String) {
-    Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(12.dp)) {
-        Text(text, Modifier.fillMaxWidth().padding(14.dp), color = MaterialTheme.colorScheme.onPrimaryContainer, style = MaterialTheme.typography.bodyLarge)
-    }
-}
+fun Warning(text: String) = Note(text, LineIcons.Alert, MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.onErrorContainer, MaterialTheme.colorScheme.error)
+
+@Composable
+fun Info(text: String) = Note(text, LineIcons.Info, MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer, MaterialTheme.colorScheme.primary)
+
+private val ButtonShape = RoundedCornerShape(16.dp)
 
 @Composable
 fun BigButton(text: String, enabled: Boolean = true, onClick: () -> Unit) {
-    Button(onClick, Modifier.fillMaxWidth().heightIn(min = 56.dp), enabled = enabled) { Text(text, textAlign = TextAlign.Center) }
+    Button(onClick, Modifier.fillMaxWidth().heightIn(min = 58.dp), enabled = enabled, shape = ButtonShape) {
+        Text(text, textAlign = TextAlign.Center, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+    }
 }
 
 @Composable
 fun QuietButton(text: String, enabled: Boolean = true, onClick: () -> Unit) {
-    OutlinedButton(onClick, Modifier.fillMaxWidth().heightIn(min = 56.dp), enabled = enabled) { Text(text, textAlign = TextAlign.Center) }
+    OutlinedButton(
+        onClick,
+        Modifier.fillMaxWidth().heightIn(min = 56.dp),
+        enabled = enabled,
+        shape = ButtonShape,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        colors = ButtonDefaults.outlinedButtonColors(containerColor = MaterialTheme.colorScheme.surface, contentColor = MaterialTheme.colorScheme.onSurface),
+    ) { Text(text, textAlign = TextAlign.Center) }
 }
 
 @Composable
 fun LinkButton(text: String, enabled: Boolean = true, onClick: () -> Unit) {
     TextButton(onClick, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = enabled) { Text(text, textAlign = TextAlign.Center) }
 }
-
 /** Keeps the screen on while a page that takes minutes of handwriting is showing. */
 @Composable
 fun KeepScreenOn() {
@@ -198,15 +373,17 @@ fun NumberPad(enabled: Boolean, onDigit: (Char) -> Unit, onDelete: () -> Unit) {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Spacer(Modifier.weight(1f))
             PadKey("0", enabled, Modifier.weight(1f)) { onDigit('0') }
-            FilledTonalButton(
-                onDelete,
-                Modifier.weight(1f).height(60.dp).semantics { contentDescription = deleteLabel },
+            Surface(
+                onClick = onDelete,
+                modifier = Modifier.weight(1f).height(60.dp).semantics { contentDescription = deleteLabel },
                 enabled = enabled,
-                shape = RoundedCornerShape(12.dp),
-                contentPadding = PaddingValues(horizontal = 4.dp),
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant,
             ) {
-                // Shrinks instead of being cut off at large system font sizes.
-                Text(stringResource(R.string.keypad_delete), maxLines = 1, autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = 20.sp))
+                Box(contentAlignment = Alignment.Center) {
+                    // Shrinks instead of being cut off at large system font sizes.
+                    Text(stringResource(R.string.keypad_delete), maxLines = 1, fontWeight = FontWeight.SemiBold, autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = 18.sp))
+                }
             }
         }
     }
@@ -214,8 +391,18 @@ fun NumberPad(enabled: Boolean, onDigit: (Char) -> Unit, onDelete: () -> Unit) {
 
 @Composable
 private fun PadKey(label: String, enabled: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    FilledTonalButton(onClick, modifier.height(60.dp), enabled = enabled, shape = RoundedCornerShape(12.dp)) {
-        Text(label, fontSize = 26.sp, fontWeight = FontWeight.Medium)
+    Surface(
+        onClick = onClick,
+        modifier = modifier.height(60.dp),
+        enabled = enabled,
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        shadowElevation = 1.dp,
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Text(label, fontSize = 26.sp, fontWeight = FontWeight.SemiBold, color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f))
+        }
     }
 }
 

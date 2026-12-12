@@ -2,7 +2,18 @@ package com.hacknyang.pvm.ui
 
 import android.os.SystemClock
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -118,6 +129,7 @@ private fun WelcomeScreen(model: AppModel) {
     Page(
         stringResource(R.string.welcome_title),
         busy = model.busy,
+        header = { HeroHeader(stringResource(R.string.welcome_title), null) },
         bottom = {
             BigButton(stringResource(R.string.welcome_start), enabled = !model.busy) { model.beginOnboarding() }
             LinkButton(stringResource(R.string.restore_action), enabled = !model.busy) { model.startRestore() }
@@ -434,6 +446,7 @@ private fun LockedScreen(model: AppModel, screen: Screen.Locked) {
     Page(
         stringResource(R.string.lock_title),
         busy = model.busy,
+        header = { HeroHeader(stringResource(R.string.lock_title), stringResource(R.string.lock_subtitle)) },
         bottom = {
             if (screen.bioReady) BigButton(stringResource(R.string.lock_bio), enabled = !model.busy) { model.unlockWithBio() }
             if (screen.bioReady) {
@@ -444,9 +457,27 @@ private fun LockedScreen(model: AppModel, screen: Screen.Locked) {
             LinkButton(stringResource(R.string.lock_forgot), enabled = !model.busy) { model.openRecoveryEntry() }
         },
     ) {
-        Body(stringResource(R.string.lock_subtitle))
+        if (wait == 0L && model.notice == null) GuardianMascot()
         if (wait > 0) WaitBox(wait)
         NoticeBox(model)
+    }
+}
+
+/** The product line of the series, then the page title in large type: welcome and lock screens. */
+@Composable
+private fun HeroHeader(title: String, subtitle: String?) {
+    BrandLine(trailing = { BrandPill(stringResource(R.string.brand_tag)) })
+    Spacer(Modifier.height(22.dp))
+    Text(title, style = MaterialTheme.typography.headlineSmall, color = Color.White, modifier = Modifier.semantics { heading() })
+    if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodyLarge, color = Color.White.copy(alpha = 0.72f))
+}
+
+/** The one large picture of the app: the cat on guard, with a soft ring of the accent behind it. */
+@Composable
+private fun GuardianMascot() {
+    Box(Modifier.fillMaxWidth().padding(top = 28.dp, bottom = 8.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(176.dp).background(Brush.radialGradient(listOf(Brand.Accent.copy(alpha = 0.22f), Color.Transparent)), CircleShape))
+        Mascot(132.dp)
     }
 }
 

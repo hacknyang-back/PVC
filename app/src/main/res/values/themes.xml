@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="brand_night">#111827</color>
+    <!-- Dark window behind the first frame, so the header band does not flash white. -->
+    <style name="Theme.Pvm" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/brand_night</item>
+    </style>
+</resources>

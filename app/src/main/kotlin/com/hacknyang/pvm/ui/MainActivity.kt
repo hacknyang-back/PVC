@@ -12,6 +12,7 @@ import android.print.PrintAttributes
 import android.print.PrintManager
 import android.view.WindowManager
 import androidx.activity.compose.setContent
+import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.biometric.BiometricManager
@@ -55,7 +56,8 @@ class MainActivity : FragmentActivity() {
         // Saved state is not handed on: no screen of this app may be rebuilt from a Bundle.
         super.onCreate(null)
         window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
-        enableEdgeToEdge()
+        // The header band is dark: light status bar icons on it.
+        enableEdgeToEdge(statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
         model.prompter = prompter
         model.saveBackupTo = savePicker
         model.openBackupFrom = openPicker

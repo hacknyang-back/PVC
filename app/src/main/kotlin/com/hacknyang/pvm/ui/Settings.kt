@@ -16,45 +16,56 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.hacknyang.pvm.R
 import com.hacknyang.pvm.keys.KeystoreDeviceKey
+import com.hacknyang.pvm.R
 import java.text.DateFormat
 import java.util.Date
 
-/** One line of the protection list: a mark, the plain words, and the technical name when asked. */
+/**
+ * One line of the protection list: a mark in a small circle, the plain words, and the technical
+ * name when asked. The mark is a shape as well as a colour (tick, warning, question).
+ */
 @Composable
-private fun StatusRow(ok: Boolean?, text: String, detail: String?, showDetail: Boolean) {
-    val mark = when (ok) {
-        true -> "✓ "
-        false -> "! "
-        null -> "? "
+private fun StatusRow(ok: Boolean?, text: String, detail: String?, showDetail: Boolean, first: Boolean = false) {
+    val (icon, tint) = when (ok) {
+        true -> LineIcons.Check to Brand.Good
+        false -> LineIcons.Alert to MaterialTheme.colorScheme.error
+        null -> LineIcons.Info to MaterialTheme.colorScheme.onSurfaceVariant
     }
-    Column {
-        Text(
-            mark + text,
-            style = MaterialTheme.typography.bodyLarge,
-            color = if (ok == false) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
-        )
-        if (showDetail && detail != null) {
-            Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 20.dp))
-        }
-    }
+    // "Backup: changed since..." reads as a series row: the subject bold, what it is in grey below.
+    val cut = text.indexOf(": ")
+    val subject = if (cut > 0) text.substring(0, cut) else text
+    val state = if (cut > 0) text.substring(cut + 2) else null
+    val more = listOfNotNull(state, detail?.takeIf { showDetail }).joinToString("\n").ifEmpty { null }
+    SeriesRow(
+        icon = icon,
+        title = subject,
+        detail = more,
+        first = first,
+        tint = tint,
+        detailColor = if (ok == false) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
+/** A setting that does something: icon, bold words, chevron. */
 @Composable
-private fun Section(title: String, content: @Composable () -> Unit) {
-    Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            content()
-        }
-    }
+private fun ActionRow(icon: ImageVector, text: String, model: AppModel, first: Boolean = false, danger: Boolean = false, onClick: () -> Unit) {
+    SeriesRow(
+        icon = icon,
+        title = text,
+        first = first,
+        tint = if (danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+        titleColor = if (danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+        enabled = !model.busy,
+        chevron = true,
+        onClick = onClick,
+    )
 }
-
 /**
  * Settings with the protection status first (spec 2.7). The status only reports what the system
  * says; it is not a scanner, and what could not be read is shown as "could not check".
@@ -74,7 +85,7 @@ internal fun SettingsScreen(model: AppModel, status: SecurityStatus) {
         bottom = { QuietButton(stringResource(R.string.action_back), enabled = !model.busy) { model.goHome() } },
     ) {
         if (model.passwordChanged) Info(stringResource(R.string.change_done))
-        Section(stringResource(R.string.home_status_title)) {
+        SeriesCard(title = stringResource(R.string.home_status_title)) {
             val (keyOk, keyText, keyDetail) = when (status.keyLevel) {
                 null -> Triple(false, stringResource(R.string.status_key_unbound), null)
                 KeystoreDeviceKey.Level.STRONGBOX -> Triple(true, stringResource(R.string.status_key_chip), "StrongBox")
@@ -82,7 +93,7 @@ internal fun SettingsScreen(model: AppModel, status: SecurityStatus) {
                 KeystoreDeviceKey.Level.SOFTWARE -> Triple(false, stringResource(R.string.status_key_software), "Software")
                 KeystoreDeviceKey.Level.UNKNOWN -> Triple(null, stringResource(R.string.status_key_unknown), null)
             }
-            StatusRow(keyOk, keyText, keyDetail, showDetail)
+            StatusRow(keyOk, keyText, keyDetail, showDetail, first = true)
             StatusRow(
                 when (status.internet) {
                     false -> true
@@ -107,37 +118,44 @@ internal fun SettingsScreen(model: AppModel, status: SecurityStatus) {
                 else -> StatusRow(true, stringResource(R.string.backup_status_ok, lastBackup), null, showDetail)
             }
             StatusRow(home.cardConfirmed, stringResource(if (home.cardConfirmed) R.string.home_status_card_ok else R.string.home_status_card_missing), null, showDetail)
-            // Off is a choice, not a problem or an unknown: a plain dash.
-            Text((if (home.bioOn) "✓ " else "- ") + stringResource(if (home.bioOn) R.string.home_status_bio_on else R.string.home_status_bio_off), style = MaterialTheme.typography.bodyLarge)
-            LinkButton(stringResource(if (showDetail) R.string.status_detail_hide else R.string.status_detail_show)) { showDetail = !showDetail }
-            Text(stringResource(R.string.status_note), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            // Off is a choice, not a problem or an unknown: no warning mark.
+            val bio = stringResource(if (home.bioOn) R.string.home_status_bio_on else R.string.home_status_bio_off)
+            SeriesRow(
+                LineIcons.Fingerprint,
+                bio.substringBefore(": "),
+                detail = bio.substringAfter(": ", ""),
+                tint = if (home.bioOn) Brand.Good else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
-        Section(stringResource(R.string.settings_lock)) {
-            QuietButton(stringResource(R.string.change_action), enabled = !model.busy) { model.openChangePassword() }
+        LinkButton(stringResource(if (showDetail) R.string.status_detail_hide else R.string.status_detail_show)) { showDetail = !showDetail }
+        Text(stringResource(R.string.status_note), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 6.dp))
+        SeriesCard(title = stringResource(R.string.settings_lock)) {
+            ActionRow(LineIcons.Key, stringResource(R.string.change_action), model, first = true) { model.openChangePassword() }
             if (home.bioOn) {
-                QuietButton(stringResource(R.string.settings_bio_off), enabled = !model.busy) { askBioOff = true }
+                ActionRow(LineIcons.Fingerprint, stringResource(R.string.settings_bio_off), model) { askBioOff = true }
             } else if (home.bioAvailable) {
-                QuietButton(stringResource(R.string.home_bio_action), enabled = !model.busy) { model.openBioOffer() }
+                ActionRow(LineIcons.Fingerprint, stringResource(R.string.home_bio_action), model) { model.openBioOffer() }
             }
         }
-        Section(stringResource(R.string.settings_backup)) {
+        SeriesCard(title = stringResource(R.string.settings_backup)) {
             if (home.cardConfirmed) {
-                QuietButton(stringResource(R.string.backup_action), enabled = !model.busy) { backupIntro = true }
-                QuietButton(stringResource(R.string.settings_new_card), enabled = !model.busy) { askNewCard = true }
+                ActionRow(LineIcons.Download, stringResource(R.string.backup_action), model, first = true) { backupIntro = true }
+                ActionRow(LineIcons.Card, stringResource(R.string.settings_new_card), model) { askNewCard = true }
             } else {
-                QuietButton(stringResource(R.string.home_card_missing_action), enabled = !model.busy) { model.openCardIntro() }
+                ActionRow(LineIcons.Card, stringResource(R.string.home_card_missing_action), model, first = true) { model.openCardIntro() }
             }
             if (home.trashCount > 0) {
-                QuietButton(stringResource(R.string.home_trash, home.trashCount), enabled = !model.busy) { model.openTrash() }
+                ActionRow(LineIcons.Trash, stringResource(R.string.home_trash, home.trashCount), model) { model.openTrash() }
             }
         }
-        Section(stringResource(R.string.settings_restore)) {
-            QuietButton(stringResource(R.string.practice_action), enabled = !model.busy) { ask = RestoreAsk.PRACTICE }
-            QuietButton(stringResource(R.string.restore_over_action), enabled = !model.busy) { ask = RestoreAsk.RESTORE }
-            if (status.hasArchive) {
-                Body(stringResource(R.string.archive_kept_line))
-                QuietButton(stringResource(R.string.archive_revert_action), enabled = !model.busy) { ask = RestoreAsk.REVERT }
-                QuietButton(stringResource(R.string.archive_delete_action), enabled = !model.busy) { ask = RestoreAsk.DELETE }
+        SeriesCard(title = stringResource(R.string.settings_restore)) {
+            ActionRow(LineIcons.Shield, stringResource(R.string.practice_action), model, first = true) { ask = RestoreAsk.PRACTICE }
+            ActionRow(LineIcons.Restore, stringResource(R.string.restore_over_action), model) { ask = RestoreAsk.RESTORE }
+        }
+        if (status.hasArchive) {
+            SeriesCard(title = stringResource(R.string.archive_kept_line)) {
+                ActionRow(LineIcons.Swap, stringResource(R.string.archive_revert_action), model, first = true) { ask = RestoreAsk.REVERT }
+                ActionRow(LineIcons.Trash, stringResource(R.string.archive_delete_action), model, danger = true) { ask = RestoreAsk.DELETE }
             }
         }
         NoticeBox(model)

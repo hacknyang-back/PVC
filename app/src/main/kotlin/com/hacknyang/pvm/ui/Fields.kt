@@ -5,25 +5,32 @@ import android.text.Editable
 import android.text.InputType
 import android.text.TextWatcher
 import android.util.TypedValue
-import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
+import android.view.View
 import android.widget.EditText
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Surface
-import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 
 enum class FieldKind { PLAIN, MULTILINE, PASSWORD_HIDDEN, PASSWORD_SHOWN }
@@ -38,7 +45,15 @@ enum class FieldKind { PLAIN, MULTILINE, PASSWORD_HIDDEN, PASSWORD_SHOWN }
  * A keyboard app can ignore the request; that limit is stated in the threat model.
  */
 @Composable
-fun SecretField(label: String, value: String, kind: FieldKind, modifier: Modifier = Modifier, hint: String? = null, onChange: (String) -> Unit) {
+fun SecretField(
+    label: String,
+    value: String,
+    kind: FieldKind,
+    modifier: Modifier = Modifier,
+    hint: String? = null,
+    boxed: Boolean = true,
+    onChange: (String) -> Unit,
+) {
     val changed = rememberUpdatedState(onChange)
     val textColor = MaterialTheme.colorScheme.onSurface.toArgb()
     val hintColor = MaterialTheme.colorScheme.onSurfaceVariant.toArgb()
@@ -49,8 +64,14 @@ fun SecretField(label: String, value: String, kind: FieldKind, modifier: Modifie
             root.context.getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(root.windowToken, 0)
         }
     }
-    Column(modifier) {
-        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (boxed) Text(label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp))
+        Surface(
+            shape = RoundedCornerShape(14.dp),
+            color = if (boxed) MaterialTheme.colorScheme.surface else Color.Transparent,
+            border = if (boxed) BorderStroke(1.dp, MaterialTheme.colorScheme.outline) else null,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
         AndroidView(
             modifier = Modifier.fillMaxWidth(),
             factory = { context ->
@@ -60,6 +81,10 @@ fun SecretField(label: String, value: String, kind: FieldKind, modifier: Modifie
                     imeOptions = EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING or EditorInfo.IME_FLAG_NO_EXTRACT_UI or
                         EditorInfo.IME_FLAG_NO_FULLSCREEN
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
+                    // The box is drawn around it; no underline of its own.
+                    background = null
+                    val pad = (14 * resources.displayMetrics.density).toInt()
+                    setPadding(pad, pad, pad, pad)
                     contentDescription = label
                     if (hint != null) this.hint = hint
                     setText(value)
@@ -94,18 +119,17 @@ fun SecretField(label: String, value: String, kind: FieldKind, modifier: Modifie
                 }
             },
         )
+        }
     }
 }
 
 /** The big search box at the top of home. Same flags as every other field (no learning, no autofill). */
 @Composable
 fun SearchBox(label: String, hint: String, value: String, onChange: (String) -> Unit) {
-    Surface(
-        shape = RoundedCornerShape(14.dp),
-        border = BorderStroke(2.dp, MaterialTheme.colorScheme.primary),
-        color = MaterialTheme.colorScheme.surface,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        SecretField("🔍 $label", value, FieldKind.PLAIN, Modifier.padding(horizontal = 12.dp, vertical = 8.dp), hint = hint, onChange = onChange)
+    Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(LineIcons.Search, null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            SecretField(label, value, FieldKind.PLAIN, Modifier.weight(1f), hint = hint, boxed = false, onChange = onChange)
+        }
     }
 }
