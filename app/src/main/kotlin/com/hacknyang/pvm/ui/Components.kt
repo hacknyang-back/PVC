@@ -1,0 +1,314 @@
+package com.hacknyang.pvm.ui
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.Typography
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.SnapshotStateList
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineBreak
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.hacknyang.pvm.R
+import com.hacknyang.pvm.policy.RecoveryCode
+
+private val Light = lightColorScheme(
+    primary = Color(0xFF1F5E5B),
+    onPrimary = Color.White,
+    primaryContainer = Color(0xFFCDE8E4),
+    onPrimaryContainer = Color(0xFF06302E),
+    secondaryContainer = Color(0xFFE2E7E6),
+    onSecondaryContainer = Color(0xFF1B2A29),
+    background = Color(0xFFFAFAF7),
+    surface = Color(0xFFFAFAF7),
+    surfaceVariant = Color(0xFFE9ECEA),
+    error = Color(0xFFB3261E),
+    errorContainer = Color(0xFFF9DEDC),
+    onErrorContainer = Color(0xFF410E0B),
+)
+
+private val Dark = darkColorScheme(
+    primary = Color(0xFF8FD3CC),
+    onPrimary = Color(0xFF003734),
+    primaryContainer = Color(0xFF1F4F4C),
+    onPrimaryContainer = Color(0xFFCDE8E4),
+)
+
+@Composable
+fun PvmTheme(content: @Composable () -> Unit) {
+    val base = Typography()
+    // One step larger than the defaults: the main users include older people.
+    // Korean reads badly when a line breaks inside a word: break between phrases where the system can.
+    val korean = LineBreak.Paragraph.copy(wordBreak = LineBreak.WordBreak.Phrase)
+    val type = base.copy(
+        bodyLarge = base.bodyLarge.copy(fontSize = 18.sp, lineHeight = 28.sp, lineBreak = korean),
+        bodyMedium = base.bodyMedium.copy(fontSize = 16.sp, lineHeight = 24.sp, lineBreak = korean),
+        labelLarge = base.labelLarge.copy(fontSize = 18.sp),
+        headlineSmall = base.headlineSmall.copy(fontWeight = FontWeight.Bold),
+    )
+    MaterialTheme(colorScheme = if (isSystemInDarkTheme()) Dark else Light, typography = type, content = content)
+}
+
+/**
+ * One page: a heading, scrolling text, and a fixed area at the bottom for the keypad and buttons so
+ * that they stay reachable at large font sizes.
+ */
+@Composable
+fun Page(
+    title: String,
+    busy: Boolean,
+    bottom: @Composable ColumnScope.() -> Unit,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Scaffold { insets ->
+        Column(Modifier.fillMaxSize().padding(insets).padding(horizontal = 20.dp)) {
+            Box(Modifier.fillMaxWidth().height(4.dp)) {
+                if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+            }
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Spacer(Modifier.height(12.dp))
+                Text(title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
+                content()
+                if (busy) Text(stringResource(R.string.busy_working), color = MaterialTheme.colorScheme.primary)
+                Spacer(Modifier.height(8.dp))
+            }
+            Column(Modifier.padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = bottom)
+        }
+    }
+}
+
+@Composable
+fun Body(text: String) = Text(text, style = MaterialTheme.typography.bodyLarge)
+
+@Composable
+fun Warning(text: String) {
+    Surface(color = MaterialTheme.colorScheme.errorContainer, shape = RoundedCornerShape(12.dp)) {
+        Text(text, Modifier.fillMaxWidth().padding(14.dp), color = MaterialTheme.colorScheme.onErrorContainer, style = MaterialTheme.typography.bodyLarge)
+    }
+}
+
+@Composable
+fun Info(text: String) {
+    Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(12.dp)) {
+        Text(text, Modifier.fillMaxWidth().padding(14.dp), color = MaterialTheme.colorScheme.onPrimaryContainer, style = MaterialTheme.typography.bodyLarge)
+    }
+}
+
+@Composable
+fun BigButton(text: String, enabled: Boolean = true, onClick: () -> Unit) {
+    Button(onClick, Modifier.fillMaxWidth().heightIn(min = 56.dp), enabled = enabled) { Text(text, textAlign = TextAlign.Center) }
+}
+
+@Composable
+fun QuietButton(text: String, enabled: Boolean = true, onClick: () -> Unit) {
+    OutlinedButton(onClick, Modifier.fillMaxWidth().heightIn(min = 56.dp), enabled = enabled) { Text(text, textAlign = TextAlign.Center) }
+}
+
+@Composable
+fun LinkButton(text: String, enabled: Boolean = true, onClick: () -> Unit) {
+    TextButton(onClick, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = enabled) { Text(text, textAlign = TextAlign.Center) }
+}
+
+/** Keeps the screen on while a page that takes minutes of handwriting is showing. */
+@Composable
+fun KeepScreenOn() {
+    val view = LocalView.current
+    DisposableEffect(view) {
+        view.keepScreenOn = true
+        onDispose { view.keepScreenOn = false }
+    }
+}
+
+/**
+ * The app's own number pad. Digits never pass through a keyboard app, so there is nothing for a
+ * keyboard to learn or suggest.
+ */
+@Composable
+fun NumberPad(enabled: Boolean, onDigit: (Char) -> Unit, onDelete: () -> Unit) {
+    val deleteLabel = stringResource(R.string.keypad_delete_label)
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        for (row in listOf("123", "456", "789")) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                for (digit in row) PadKey(digit.toString(), enabled, Modifier.weight(1f)) { onDigit(digit) }
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Spacer(Modifier.weight(1f))
+            PadKey("0", enabled, Modifier.weight(1f)) { onDigit('0') }
+            FilledTonalButton(
+                onDelete,
+                Modifier.weight(1f).height(60.dp).semantics { contentDescription = deleteLabel },
+                enabled = enabled,
+                shape = RoundedCornerShape(12.dp),
+                contentPadding = PaddingValues(horizontal = 4.dp),
+            ) {
+                // Shrinks instead of being cut off at large system font sizes.
+                Text(stringResource(R.string.keypad_delete), maxLines = 1, autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = 20.sp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun PadKey(label: String, enabled: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    FilledTonalButton(onClick, modifier.height(60.dp), enabled = enabled, shape = RoundedCornerShape(12.dp)) {
+        Text(label, fontSize = 26.sp, fontWeight = FontWeight.Medium)
+    }
+}
+
+const val MAX_PASSWORD_DIGITS = 32
+
+/**
+ * Hidden digits with the number pad. What was typed lives only in this composable's memory and is
+ * gone when [resetKey] changes or the page leaves the screen.
+ */
+@Composable
+fun PinPad(resetKey: Any?, enabled: Boolean, actionLabel: String, minLength: Int, onSubmit: (String) -> Unit) {
+    var pin by remember(resetKey) { mutableStateOf("") }
+    var shown by remember(resetKey) { mutableStateOf(false) }
+    val count = stringResource(R.string.keypad_entered_count, pin.length)
+    Text(
+        text = if (pin.isEmpty()) " " else if (shown) pin else "●".repeat(pin.length),
+        modifier = Modifier.fillMaxWidth().semantics { contentDescription = count },
+        textAlign = TextAlign.Center,
+        fontSize = if (pin.length > 16) 18.sp else 28.sp,
+        fontFamily = FontFamily.Monospace,
+        maxLines = 2,
+    )
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Text(count, style = MaterialTheme.typography.bodyMedium)
+        TextButton({ shown = !shown }) { Text(stringResource(if (shown) R.string.keypad_hide else R.string.keypad_show)) }
+    }
+    NumberPad(
+        enabled = enabled,
+        onDigit = { if (pin.length < MAX_PASSWORD_DIGITS) pin += it },
+        onDelete = { pin = pin.dropLast(1) },
+    )
+    BigButton(actionLabel, enabled = enabled && pin.length >= minLength) { onSubmit(pin) }
+}
+
+/** The eleven groups of a recovery code while they are being typed. */
+class CodeInput {
+    val groups: SnapshotStateList<String> = SnapshotStateList<String>().apply { repeat(RecoveryCode.GROUPS) { add("") } }
+    var current by mutableIntStateOf(0)
+
+    val text: String get() = groups.joinToString("")
+    val complete: Boolean get() = groups.all { it.length == RecoveryCode.GROUP_SIZE }
+
+    fun digit(d: Char) {
+        if (groups[current].length == RecoveryCode.GROUP_SIZE) {
+            val next = (0 until RecoveryCode.GROUPS).firstOrNull { groups[it].length < RecoveryCode.GROUP_SIZE } ?: return
+            current = next
+        }
+        groups[current] = groups[current] + d
+        if (groups[current].length == RecoveryCode.GROUP_SIZE) {
+            (current + 1 until RecoveryCode.GROUPS).firstOrNull { groups[it].length < RecoveryCode.GROUP_SIZE }?.let { current = it }
+        }
+    }
+
+    fun delete() {
+        if (groups[current].isEmpty() && current > 0) current--
+        groups[current] = groups[current].dropLast(1)
+    }
+
+    /** Tapping a group empties it so it can be typed again. */
+    fun select(index: Int) {
+        current = index
+        groups[index] = ""
+    }
+}
+
+/** Groups in a grid. [input] null shows a finished code to copy onto paper. */
+@Composable
+fun CodeGrid(groups: List<String>, input: CodeInput?, large: Boolean) {
+    val columns = if (large || LocalDensity.current.fontScale > 1.3f) 2 else 3
+    val empty = stringResource(R.string.card_group_empty)
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (row in groups.indices.chunked(columns)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (index in row) {
+                    val label = stringResource(R.string.card_group_label, index + 1)
+                    val value = groups[index]
+                    val selected = input != null && input.current == index
+                    val bring = remember { BringIntoViewRequester() }
+                    // With large fonts only a row or two fits above the keypad: follow the group being typed.
+                    if (selected) LaunchedEffect(index) { bring.bringIntoView() }
+                    Surface(
+                        modifier = Modifier
+                            .weight(1f)
+                            .bringIntoViewRequester(bring)
+                            .then(if (input != null) Modifier.clickable { input.select(index) } else Modifier)
+                            // Read out as "group 3, 4821": digit by digit would be useless on a card.
+                            .clearAndSetSemantics { contentDescription = "$label, " + value.ifEmpty { empty }.toList().joinToString(" ") },
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                        border = if (selected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
+                    ) {
+                        Row(Modifier.padding(horizontal = 10.dp, vertical = if (large) 12.dp else 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text("${index + 1}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+                            Text(
+                                value.padEnd(RecoveryCode.GROUP_SIZE, '·'),
+                                Modifier.weight(1f),
+                                textAlign = TextAlign.Center,
+                                fontFamily = FontFamily.Monospace,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = if (large) 30.sp else 20.sp,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                }
+                repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+}

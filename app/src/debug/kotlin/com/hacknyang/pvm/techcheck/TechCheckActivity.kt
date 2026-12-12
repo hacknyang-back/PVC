@@ -218,14 +218,21 @@ class TechCheckActivity : FragmentActivity() {
         )
     }
 
+    /** Vault ID of the test vault on disk, or null when there is none. */
+    private fun testVaultId(): ByteArray? =
+        runCatching { VaultFormat.parse(store.current.readBytes()).header.vaultId }.getOrNull()
+
     private fun createVault() {
         val code = RecoveryCode.generate()
         val data = VaultData(dataRevision = 1, recoveryCode = code, recoveryCodeConfirmed = false, items = syntheticItems())
         val start = System.nanoTime()
         val sealed = VaultCrypto.create(SYNTHETIC_PASSWORD.toByteArray(), RecoveryCode.toKdfInput(code), VaultDataCodec.encode(data), Argon2Params.DEFAULT, Argon2Params.DEFAULT)
+        // Only the keys of this test vault: the real app's vault on the same phone keeps its keys.
+        testVaultId()?.let { old ->
+            KeystoreBioKey.delete(KeystoreBioKey.aliasFor(old))
+            KeystoreDeviceKey.aliasesFor(old).forEach(KeystoreDeviceKey::delete)
+        }
         dir.listFiles()?.forEach { it.delete() }
-        KeystoreBioKey.aliases().forEach(KeystoreBioKey::delete)
-        KeystoreDeviceKey.aliases().forEach(KeystoreDeviceKey::delete)
         store.commit(sealed.fileBytes)
         codeFile.writeText(code)
         unlocked = sealed.state
@@ -290,8 +297,9 @@ class TechCheckActivity : FragmentActivity() {
     }
 
     private fun loseDeviceKey() {
-        val count = KeystoreDeviceKey.aliases().size
-        KeystoreDeviceKey.aliases().forEach(KeystoreDeviceKey::delete)
+        val mine = testVaultId()?.let(KeystoreDeviceKey::aliasesFor) ?: emptyList()
+        val count = mine.size
+        mine.forEach(KeystoreDeviceKey::delete)
         unlocked = null
         say("[lose-key] $count device key(s) deleted and vault locked. Now 5번 must refuse and 6번 must open; then 15번 binds again.")
     }

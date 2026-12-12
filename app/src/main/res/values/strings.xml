@@ -1,5 +1,143 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">금고냥</string>
-    <string name="techcheck_placeholder">기술 검증용 빌드입니다. 아직 사용할 수 없습니다.</string>
+
+    <!-- Common -->
+    <string name="action_next">다음</string>
+    <string name="action_back">뒤로</string>
+    <string name="action_ok">확인</string>
+    <string name="action_cancel">취소</string>
+    <string name="action_later">나중에 할게요</string>
+    <string name="busy_working">처리하고 있어요. 잠시만 기다려 주세요.</string>
+    <string name="key_sentence">평소에는 지문으로, 지문이 안 되면 금고 비밀번호로, 비밀번호를 잊으면 복구 카드로 엽니다. 백업 파일은 복구 카드로만 열립니다.</string>
+
+    <!-- Keypad -->
+    <string name="keypad_delete">지우기</string>
+    <string name="keypad_delete_label">한 글자 지우기</string>
+    <string name="keypad_show">숫자 보기</string>
+    <string name="keypad_hide">숫자 가리기</string>
+    <string name="keypad_entered_count">%1$d자리 입력됨</string>
+
+    <!-- Welcome -->
+    <string name="welcome_title">금고냥에 오신 것을 환영해요</string>
+    <string name="welcome_body_1">비밀번호를 이 폰 안의 금고에 잠가서 보관하는 앱이에요.</string>
+    <string name="welcome_body_2">인터넷을 쓰지 않아요. 회원가입도, 광고도 없어요.</string>
+    <string name="welcome_body_3">시작하려면 세 가지를 준비해요.\n1. 금고 비밀번호 정하기\n2. 종이에 복구 카드 적기\n3. 지문으로 열기 켜기 (선택)</string>
+    <string name="welcome_paper">종이와 펜을 준비해 주세요. 5분쯤 걸려요.</string>
+    <string name="welcome_start">시작하기</string>
+
+    <!-- Vault password -->
+    <string name="password_new_title">금고 비밀번호 정하기</string>
+    <string name="password_new_body">금고를 여는 숫자예요. 8자리 이상으로 정해 주세요. 생일이나 전화번호처럼 남이 짐작할 수 있는 숫자는 피해 주세요.</string>
+    <string name="password_again_title">한 번 더 입력해 주세요</string>
+    <string name="password_again_body">방금 정한 금고 비밀번호를 똑같이 입력해 주세요.</string>
+    <string name="password_recovered_title">새 금고 비밀번호 정하기</string>
+    <string name="password_recovered_body">복구 카드로 금고를 열었어요. 앞으로 쓸 새 금고 비밀번호를 8자리 이상으로 정해 주세요.</string>
+    <string name="password_mismatch">두 번 입력한 숫자가 서로 달라요. 처음부터 다시 정해 주세요.</string>
+    <string name="password_reject_too_short">8자리 이상이어야 해요.</string>
+    <string name="password_reject_not_digits">숫자만 넣을 수 있어요.</string>
+    <string name="password_reject_same_digit">같은 숫자만 반복하면 쉽게 짐작돼요. 다른 숫자로 정해 주세요.</string>
+    <string name="password_reject_sequence">1234처럼 이어지는 숫자는 쉽게 짐작돼요. 다른 숫자로 정해 주세요.</string>
+    <string name="password_reject_pattern">같은 묶음을 반복한 숫자는 쉽게 짐작돼요. 다른 숫자로 정해 주세요.</string>
+    <string name="password_reject_date">날짜처럼 보이는 숫자는 쉽게 짐작돼요. 다른 숫자로 정해 주세요.</string>
+    <string name="password_reject_common">많은 사람이 쓰는 숫자예요. 다른 숫자로 정해 주세요.</string>
+
+    <!-- Recovery card -->
+    <string name="card_intro_title">복구 카드 만들기</string>
+    <string name="card_intro_body_1">복구 카드는 금고 비밀번호를 잊었을 때 금고를 여는 마지막 열쇠예요. 백업 파일도 이 카드로만 열려요.</string>
+    <string name="card_intro_body_2">다음 화면에 나오는 숫자 44자리를 종이에 직접 적어 주세요. 사진을 찍거나 다른 앱에 적어 두지 마세요.</string>
+    <string name="card_intro_body_3">다 적은 뒤에 적은 것을 보고 한 번 전부 입력해서 확인해요.</string>
+    <string name="card_intro_body_4">적는 동안 화면을 끄거나 다른 앱으로 가면 금고가 잠기고, 다음에는 새 숫자로 처음부터 다시 적어야 해요.</string>
+    <string name="card_intro_start">종이를 준비했어요</string>
+    <string name="card_skip_title">복구 카드 없이 계속할까요?</string>
+    <string name="card_skip_body">복구 카드가 없으면 금고 비밀번호를 잊었을 때 금고를 열 방법이 없어요. 백업도 만들 수 없어요. 홈 화면에서 언제든 다시 만들 수 있어요.</string>
+    <string name="card_skip_confirm">카드 없이 계속하기</string>
+    <string name="card_write_title">종이에 그대로 적어 주세요</string>
+    <string name="card_write_body">4자리씩 11묶음이에요. 번호 순서대로, 묶음 사이에 줄(-)을 넣어 적어 주세요.</string>
+    <string name="card_write_keep">이 숫자는 확인이 끝나면 다시 보여 드리지 않아요. 종이는 폰과 따로, 지갑이나 폰 케이스가 아닌 곳에 보관해 주세요.</string>
+    <string name="card_write_done">다 적었어요</string>
+    <string name="card_group_label">%1$d번 묶음</string>
+    <string name="card_group_empty">비어 있음</string>
+    <string name="card_verify_title">적은 카드를 보고 입력해 주세요</string>
+    <string name="card_verify_body">종이에 적은 숫자를 처음부터 끝까지 입력해 주세요. 고칠 묶음은 눌러서 다시 넣을 수 있어요.</string>
+    <string name="card_verify_show_again">숫자 다시 보기</string>
+    <string name="card_verify_check">확인하기</string>
+    <string name="card_error_mismatch">입력한 숫자 중 틀린 곳이 있어요. 카드와 한 묶음씩 비교해 주세요.</string>
+    <string name="card_error_incomplete">아직 다 입력하지 않았어요. 44자리를 모두 넣어 주세요.</string>
+    <string name="card_password_title">금고 비밀번호를 입력해 주세요</string>
+    <string name="card_password_body">복구 카드 확인을 마치려면 금고 비밀번호가 한 번 필요해요.</string>
+    <string name="card_error_password">금고 비밀번호가 맞지 않아요. 다시 입력해 주세요.</string>
+    <string name="card_confirmed_title">복구 카드를 확인했어요</string>
+    <string name="card_confirmed_body">이제 금고 비밀번호는 이 폰에서만 쓸 수 있게 묶였어요. 복구 카드는 안전한 곳에 보관해 주세요.</string>
+
+    <!-- Fingerprint -->
+    <string name="bio_offer_title">지문으로 열기</string>
+    <string name="bio_offer_body">지문으로 금고를 빠르게 열 수 있어요. 지문이 안 될 때는 금고 비밀번호로 열면 돼요.</string>
+    <string name="bio_offer_changed">이 폰의 지문 정보가 바뀌어서 지문으로 열기가 꺼졌어요. 다시 켜려면 지문을 한 번 대 주세요.</string>
+    <string name="bio_offer_rebound">금고의 잠금 방식을 새로 만들면서 지문으로 열기가 꺼졌어요. 다시 켜려면 지문을 한 번 대 주세요.</string>
+    <string name="bio_offer_enable">지문으로 열기 켜기</string>
+    <string name="bio_offer_skip">쓰지 않을게요</string>
+    <string name="bio_prompt_enrol_title">지문으로 열기 켜기</string>
+    <string name="bio_prompt_unlock_title">금고 열기</string>
+    <string name="bio_prompt_subtitle">지문을 대 주세요</string>
+    <string name="bio_error_failed">지문으로 열지 못했어요. 금고 비밀번호로 열어 주세요.</string>
+    <string name="bio_error_enrol">지문으로 열기를 켜지 못했어요. 나중에 홈 화면에서 다시 켤 수 있어요.</string>
+
+    <!-- Finish -->
+    <string name="finish_title">준비가 끝났어요</string>
+    <string name="finish_backup">비밀번호를 저장한 뒤에는 백업 파일을 만들어 두세요. 폰을 잃어버려도 백업 파일과 복구 카드가 있으면 되찾을 수 있어요.</string>
+    <string name="finish_go">금고로 가기</string>
+
+    <!-- Lock screen -->
+    <string name="lock_title">내 비밀번호 금고</string>
+    <string name="lock_subtitle">금고가 잠겨 있어요</string>
+    <string name="lock_bio">지문으로 열기</string>
+    <string name="lock_password">금고 비밀번호로 열기</string>
+    <string name="lock_forgot">비밀번호를 잊었어요 (복구 카드로 열기)</string>
+    <string name="lock_password_title">금고 비밀번호</string>
+    <string name="lock_password_open">열기</string>
+    <string name="lock_wrong">금고 비밀번호가 맞지 않아요. (연속 %1$d번째)</string>
+    <string name="lock_wait">여러 번 틀려서 잠시 기다려야 해요. 남은 시간: %1$s</string>
+    <string name="lock_wait_card_hint">복구 카드가 있으면 기다리지 않고 열 수 있어요.</string>
+    <string name="lock_never_deleted">여러 번 틀려도 금고는 지워지지 않아요.</string>
+    <string name="lock_device_key">이 폰의 보안 키를 쓸 수 없어요. 복구 카드로 열어 주세요.</string>
+    <string name="lock_recovery_title">복구 카드로 금고 열기</string>
+    <string name="lock_recovery_body">복구 카드에 적은 숫자 44자리를 입력해 주세요.</string>
+    <string name="lock_recovery_open">금고 열기</string>
+    <string name="lock_recovery_wrong">이 카드로는 열리지 않아요. 가장 최근에 만든 복구 카드인지 확인해 주세요.</string>
+    <string name="duration_minutes_seconds">%1$d분 %2$d초</string>
+    <string name="duration_seconds">%1$d초</string>
+
+    <!-- Damaged -->
+    <string name="damaged_title">금고 파일을 읽을 수 없어요</string>
+    <string name="damaged_body">금고 파일이 손상된 것 같아요. 파일은 지우지 않고 그대로 두었어요. 앱을 지우지 말고 도움을 요청해 주세요. 백업에서 복구하는 기능은 준비 중이에요.</string>
+
+    <!-- Home -->
+    <string name="home_title">내 비밀번호 금고</string>
+    <string name="home_lock">잠그기</string>
+    <string name="home_kind_login">로그인 정보</string>
+    <string name="home_kind_life">생활 비밀번호</string>
+    <string name="home_kind_device">기기</string>
+    <string name="home_kind_note">비밀 메모</string>
+    <string name="home_count">%1$d개</string>
+    <string name="home_empty_note">항목을 추가하고 찾는 화면은 다음 단계에서 만들어요.</string>
+    <string name="home_card_missing_title">복구 카드를 아직 확인하지 않았어요</string>
+    <string name="home_card_missing_body">금고 비밀번호를 잊으면 금고를 열 수 없어요. 백업도 만들 수 없어요.</string>
+    <string name="home_card_missing_action">복구 카드 만들기</string>
+    <string name="home_bio_action">지문으로 열기 켜기</string>
+    <string name="home_bio_body">지문으로 열기가 꺼져 있어요.</string>
+    <string name="home_status_title">보호 상태</string>
+    <string name="home_status_bound">금고 비밀번호: 이 폰에 묶여 있어요</string>
+    <string name="home_status_unbound">금고 비밀번호: 아직 이 폰에 묶이지 않았어요 (복구 카드 확인 필요)</string>
+    <string name="home_status_card_ok">복구 카드: 확인됨</string>
+    <string name="home_status_card_missing">복구 카드: 확인 안 됨</string>
+    <string name="home_status_bio_on">지문으로 열기: 켜짐</string>
+    <string name="home_status_bio_off">지문으로 열기: 꺼짐</string>
+    <string name="home_failures_title">틀린 비밀번호 입력이 있었어요</string>
+    <string name="home_failures_body">지난번에 금고를 연 뒤로 금고 비밀번호가 %1$d번 틀리게 입력됐어요.\n마지막: %2$s\n직접 틀린 것이 아니라면 금고 비밀번호를 바꾸는 것이 좋아요.</string>
+    <string name="home_previous_title">마지막 저장을 확인해 주세요</string>
+    <string name="home_previous_body">금고 파일에 문제가 있어서 바로 전에 저장된 상태로 열었어요. 마지막 저장 하나가 반영되지 않았을 수 있어요.</string>
+
+    <!-- Errors -->
+    <string name="error_unexpected">문제가 생겨서 끝내지 못했어요. 금고는 그대로예요. 다시 해 주세요. (%1$s)</string>
 </resources>
