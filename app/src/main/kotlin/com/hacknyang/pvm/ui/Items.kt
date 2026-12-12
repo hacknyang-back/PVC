@@ -110,6 +110,7 @@ internal fun HomeScreen(model: AppModel, summary: HomeSummary) {
     var showFailures by remember(summary) { mutableStateOf(summary.failures != null) }
     var showPrevious by remember(summary) { mutableStateOf(summary.usedPreviousFile) }
     var choosingKind by remember { mutableStateOf(false) }
+    var backupIntro by remember { mutableStateOf(false) }
     BackHandler { model.lock(byOwner = true) }
     Page(
         stringResource(R.string.home_title),
@@ -158,6 +159,16 @@ internal fun HomeScreen(model: AppModel, summary: HomeSummary) {
             (if (summary.bioOn) "✓ " else "- ") + stringResource(if (summary.bioOn) R.string.home_status_bio_on else R.string.home_status_bio_off),
             style = MaterialTheme.typography.bodyLarge,
         )
+        val lastBackup = summary.lastBackup?.savedAt?.let { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(it.toEpochMilli())) }
+        when {
+            !summary.cardConfirmed -> StatusLine(false, stringResource(R.string.backup_status_need_card))
+            lastBackup == null -> StatusLine(false, stringResource(R.string.backup_status_none))
+            summary.changedSinceBackup -> StatusLine(false, stringResource(R.string.backup_status_changed, lastBackup))
+            else -> StatusLine(true, stringResource(R.string.backup_status_ok, lastBackup))
+        }
+        if (summary.cardConfirmed) {
+            QuietButton(stringResource(R.string.backup_action), enabled = !model.busy) { backupIntro = true }
+        }
         if (!summary.bioOn && summary.bioAvailable) {
             QuietButton(stringResource(R.string.home_bio_action), enabled = !model.busy) { model.openBioOffer() }
         }
@@ -188,6 +199,19 @@ internal fun HomeScreen(model: AppModel, summary: HomeSummary) {
                     model.previousFileSeen()
                 }) { Text(stringResource(R.string.action_ok)) }
             },
+        )
+    } else if (backupIntro) {
+        AlertDialog(
+            onDismissRequest = { backupIntro = false },
+            title = { Text(stringResource(R.string.backup_intro_title)) },
+            text = { Text(stringResource(R.string.backup_intro_body)) },
+            confirmButton = {
+                TextButton({
+                    backupIntro = false
+                    model.startBackup()
+                }) { Text(stringResource(R.string.backup_intro_go)) }
+            },
+            dismissButton = { TextButton({ backupIntro = false }) { Text(stringResource(R.string.action_cancel)) } },
         )
     } else if (choosingKind) {
         AlertDialog(

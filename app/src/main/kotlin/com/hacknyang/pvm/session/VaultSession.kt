@@ -3,6 +3,9 @@ package com.hacknyang.pvm.session
 import com.hacknyang.pvm.crypto.Argon2Params
 import com.hacknyang.pvm.crypto.AuthenticationFailedException
 import com.hacknyang.pvm.domain.VaultData
+import com.hacknyang.pvm.backup.BackupFormatException
+import com.hacknyang.pvm.backup.KdbxBackup
+import com.hacknyang.pvm.domain.BackupAttempt
 import com.hacknyang.pvm.domain.VaultDataCodec
 import com.hacknyang.pvm.domain.VaultItem
 import com.hacknyang.pvm.lock.AttemptThrottle
@@ -25,6 +28,9 @@ import com.hacknyang.pvm.vault.VaultFormatException
 import com.hacknyang.pvm.vault.VaultStore
 import com.hacknyang.pvm.vault.WrongSecretException
 import java.io.File
+import java.io.IOException
+import java.security.MessageDigest
+import java.util.Base64
 import java.time.Instant
 import java.util.UUID
 
@@ -45,6 +51,14 @@ interface DeviceKeyring {
 
 /** Wrong vault-password entries since the vault was last opened. Shown once after unlocking. */
 data class FailureReport(val count: Int, val timesMs: List<Long>)
+
+/** The encrypted backup file, ready to be copied out. Holds no plaintext. */
+class PreparedBackup(val attemptId: UUID, val file: ByteArray, val sha256: String)
+
+/** The backup that was just built did not open again with the same contents. Nothing was saved. */
+class BackupVerificationException : Exception("backup did not verify")
+
+private const val MAX_BACKUP_RECORDS = 20
 
 sealed interface Startup {
     data object NoVault : Startup
@@ -95,6 +109,7 @@ class VaultSession(
 ) {
     private val store = VaultStore(dir)
     private val lockStore = LockStateStore(dir)
+    private val pendingBackups = File(dir, "backup.pending")
     private var unlocked: UnlockedVault? = null
     private var pendingCard: String? = null
 
@@ -196,6 +211,8 @@ class VaultSession(
     private fun opened(opened: OpenedVault): UnlockResult {
         unlocked?.wipe()
         unlocked = opened.vault
+        // A backup that finished while locked is noted now. Failing to note it must not block the unlock.
+        try { applyPendingBackups() } catch (e: Exception) { }
         return UnlockResult.Opened(opened.recoveredFromPrevious)
     }
 
@@ -264,6 +281,83 @@ class VaultSession(
         val sealed = VaultCrypto.save(state(), VaultDataCodec.encode(data))
         store.commit(sealed.fileBytes)
         adopt(sealed)
+    }
+
+    // --- backup ---
+
+    /**
+     * Step 1 of a backup (spec 3.3), done while unlocked: builds the encrypted file from the committed
+     * state, opens it again with the recovery code to check every item, and notes the attempt in the
+     * vault. The caller copies [PreparedBackup.file] to the place the owner picks and then calls
+     * [recordBackupSaved], which also works after a lock (ADR-004).
+     */
+    fun prepareBackup(): PreparedBackup {
+        val data = data()
+        check(data.recoveryCodeConfirmed) { "recovery card not confirmed" }
+        val created = Instant.ofEpochMilli(now())
+        val file = KdbxBackup.create(data.recoveryCode, vaultId, data.dataRevision, data.items, created)
+        val readBack = try {
+            KdbxBackup.read(file, data.recoveryCode)
+        } catch (e: BackupFormatException) {
+            throw BackupVerificationException()
+        }
+        if (readBack.dataRevision != data.dataRevision || !sameItems(data.items, readBack.items)) throw BackupVerificationException()
+        val sha256 = MessageDigest.getInstance("SHA-256").digest(file).joinToString("") { "%02x".format(it) }
+        val attempt = BackupAttempt(UUID.randomUUID(), data.dataRevision, created, Instant.ofEpochMilli(now()), sha256)
+        commit(data.copy(backups = trimBackups(data.backups + attempt)))
+        return PreparedBackup(attempt.attemptId, file, sha256)
+    }
+
+    private fun sameItems(a: List<VaultItem>, b: List<VaultItem>): Boolean {
+        if (a.size != b.size) return false
+        val byId = b.associateBy { it.id }
+        return a.all { x ->
+            val y = byId[x.id] ?: return false
+            x.kind == y.kind && x.title == y.title && x.username == y.username && x.password == y.password && x.url == y.url &&
+                x.notes == y.notes && x.favorite == y.favorite && (x.trashedAt == null) == (y.trashedAt == null) &&
+                x.history.map { it.password } == y.history.map { it.password }
+        }
+    }
+
+    /** Keeps the newest records, and always the newest one that was confirmed as saved. */
+    private fun trimBackups(all: List<BackupAttempt>): List<BackupAttempt> {
+        val keep = all.takeLast(MAX_BACKUP_RECORDS)
+        val lastSaved = all.lastOrNull { it.savedAt != null }
+        return if (lastSaved != null && lastSaved !in keep) listOf(lastSaved) + keep else keep
+    }
+
+    /**
+     * The copy to the chosen place succeeded. Written to a file that holds no secret, because the
+     * vault may be locked by now; it reaches the vault at once if unlocked, else at the next unlock.
+     * [readBackOk] null means the place could not be read again.
+     */
+    fun recordBackupSaved(attemptId: UUID, locationName: String, readBackOk: Boolean?) {
+        val name = Base64.getEncoder().encodeToString(locationName.take(200).toByteArray(Charsets.UTF_8))
+        val mark = when (readBackOk) { true -> "1"; false -> "0"; null -> "?" }
+        pendingBackups.appendText("$attemptId|${now()}|$mark|$name\n", Charsets.UTF_8)
+        if (unlocked != null) applyPendingBackups()
+    }
+
+    /** Moves waiting results into the vault. Lines that match no attempt of this vault are dropped. */
+    private fun applyPendingBackups() {
+        if (!pendingBackups.exists()) return
+        val lines = try { pendingBackups.readLines(Charsets.UTF_8) } catch (e: IOException) { return }
+        val data = data()
+        var backups = data.backups
+        for (line in lines) {
+            val parts = line.split("|")
+            if (parts.size != 4) continue
+            val id = try { UUID.fromString(parts[0]) } catch (e: IllegalArgumentException) { continue }
+            val savedAt = parts[1].toLongOrNull() ?: continue
+            val name = try { String(Base64.getDecoder().decode(parts[3]), Charsets.UTF_8) } catch (e: IllegalArgumentException) { continue }
+            val readBack = when (parts[2]) { "1" -> true; "0" -> false; else -> null }
+            backups = backups.map {
+                if (it.attemptId == id && it.savedAt == null) it.copy(savedAt = Instant.ofEpochMilli(savedAt), locationName = name, readBackOk = readBack) else it
+            }
+        }
+        // Bookkeeping only: the data revision stays as it is (ADR-003).
+        if (backups != data.backups) commit(data.copy(backups = backups))
+        pendingBackups.delete()
     }
 
     // --- first run ---

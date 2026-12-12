@@ -1,5 +1,7 @@
 package com.hacknyang.pvm.ui
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.compose.setContent
@@ -16,10 +18,13 @@ import javax.crypto.Cipher
  * The only screen host. No intent data is read, nothing is put into saved state, and the window
  * is excluded from screenshots and from the recent-apps preview.
  */
+private const val REQUEST_SAVE_BACKUP = 4101
+
 class MainActivity : FragmentActivity() {
     private val model: AppModel by viewModels()
 
     private val prompter = BioPrompter { cipher, enrol, onSuccess, onGaveUp -> prompt(cipher, enrol, onSuccess, onGaveUp) }
+    private val savePicker: (String) -> Boolean = { name -> openSavePicker(name) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Saved state is not handed on: no screen of this app may be rebuilt from a Bundle.
@@ -27,6 +32,7 @@ class MainActivity : FragmentActivity() {
         window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
         enableEdgeToEdge()
         model.prompter = prompter
+        model.saveBackupTo = savePicker
         setContent { PvmTheme { App(model) } }
     }
 
@@ -36,8 +42,35 @@ class MainActivity : FragmentActivity() {
         if (!isChangingConfigurations) model.lock(byOwner = false)
     }
 
+    /**
+     * The plain request-code call is used on purpose. The newer result API restores its bookkeeping
+     * from saved instance state, which this activity never accepts, so a result arriving after a
+     * rotation would be lost.
+     */
+    @Suppress("DEPRECATION")
+    private fun openSavePicker(name: String): Boolean {
+        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT)
+            .addCategory(Intent.CATEGORY_OPENABLE)
+            .setType("application/octet-stream")
+            .putExtra(Intent.EXTRA_TITLE, name)
+        return try {
+            startActivityForResult(intent, REQUEST_SAVE_BACKUP)
+            true
+        } catch (e: ActivityNotFoundException) {
+            false
+        }
+    }
+
+    @Deprecated("See openSavePicker")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        // Only the address of the chosen place is taken from the result. Nothing else in it is read.
+        if (requestCode == REQUEST_SAVE_BACKUP) model.backupDestination(if (resultCode == RESULT_OK) data?.data else null)
+    }
+
     override fun onDestroy() {
         if (model.prompter === prompter) model.prompter = null
+        if (model.saveBackupTo === savePicker) model.saveBackupTo = null
         super.onDestroy()
     }
 

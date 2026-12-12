@@ -55,6 +55,31 @@ fun App(model: AppModel) {
         is Screen.ItemEdit -> ItemEditScreen(model, screen)
         is Screen.Trash -> TrashScreen(model, screen.items)
     }
+    BackupDialogs(model)
+}
+
+/** Shown over any page, the lock screen included: the copy of a backup ends after the vault has locked. */
+@Composable
+private fun BackupDialogs(model: AppModel) {
+    val outcome = model.backupOutcome
+    if (model.backupCopying) {
+        AlertDialog(onDismissRequest = {}, confirmButton = {}, text = { Text(stringResource(R.string.backup_copying)) })
+    } else if (outcome != null) {
+        val (title, body) = when (outcome) {
+            is BackupOutcome.Saved -> stringResource(R.string.backup_done_title) to
+                stringResource(if (outcome.verified) R.string.backup_done_verified else R.string.backup_done_unverified, outcome.name)
+            BackupOutcome.Mismatch -> stringResource(R.string.backup_mismatch_title) to stringResource(R.string.backup_mismatch_body)
+            BackupOutcome.Failed -> stringResource(R.string.backup_failed_title) to stringResource(R.string.backup_failed_body)
+            BackupOutcome.Cancelled -> stringResource(R.string.backup_cancelled_title) to stringResource(R.string.backup_cancelled_body)
+            BackupOutcome.NoPicker -> stringResource(R.string.backup_failed_title) to stringResource(R.string.backup_no_picker_body)
+        }
+        AlertDialog(
+            onDismissRequest = {},
+            title = { Text(title) },
+            text = { Text(body) },
+            confirmButton = { TextButton({ model.backupOutcomeSeen() }) { Text(stringResource(R.string.action_ok)) } },
+        )
+    }
 }
 
 @Composable

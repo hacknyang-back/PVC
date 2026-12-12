@@ -186,6 +186,27 @@
     <string name="trash_empty">휴지통이 비어 있어요.</string>
     <string name="trash_restore">되살리기</string>
 
+    <!-- Backup -->
+    <string name="backup_action">백업하기</string>
+    <string name="backup_status_none">백업: 아직 한 번도 안 했어요</string>
+    <string name="backup_status_changed">백업: 마지막 백업 뒤에 바뀐 내용이 있어요 (마지막 %1$s)</string>
+    <string name="backup_status_ok">백업: 바뀐 내용 없음 (마지막 %1$s)</string>
+    <string name="backup_status_need_card">백업: 복구 카드를 확인해야 만들 수 있어요</string>
+    <string name="backup_intro_title">백업 파일을 만들어요</string>
+    <string name="backup_intro_body">금고 전체를 암호화한 파일 하나로 만들어요. 다음 화면에서 저장할 곳을 골라 주세요.\n\n이 파일은 복구 카드의 숫자로만 열려요. 금고 비밀번호나 지문으로는 열리지 않아요.\n\n저장할 곳을 고르는 동안 금고는 잠겨요. 끝나면 다시 열어 주세요.</string>
+    <string name="backup_intro_go">저장할 곳 고르기</string>
+    <string name="backup_copying">백업 파일을 저장하고 있어요…</string>
+    <string name="backup_done_title">백업 파일을 저장했어요</string>
+    <string name="backup_done_verified">\"%1$s\"\n\n저장한 파일을 다시 읽어서 원래와 똑같은지 확인했어요.\n\n클라우드 폴더에 저장했다면, 인터넷으로 올라갔는지는 이 앱이 확인할 수 없어요. 그 앱에서 직접 확인해 주세요.</string>
+    <string name="backup_done_unverified">\"%1$s\"\n\n저장은 했지만, 고른 곳이 다시 읽기를 허락하지 않아서 똑같이 저장됐는지는 확인하지 못했어요.\n\n클라우드 폴더에 저장했다면, 인터넷으로 올라갔는지는 이 앱이 확인할 수 없어요.</string>
+    <string name="backup_mismatch_title">백업 파일이 잘못 저장됐어요</string>
+    <string name="backup_mismatch_body">저장한 파일을 다시 읽어 보니 원래와 달라요. 그 파일은 쓰지 말고 지워 주세요. 금고는 그대로예요. 다른 곳에 다시 백업해 주세요.</string>
+    <string name="backup_failed_title">백업 파일을 저장하지 못했어요</string>
+    <string name="backup_failed_body">고른 곳에 쓸 수 없었어요. 덜 써진 파일이 남았다면 지워 주세요. 금고와 이전 백업은 그대로예요.</string>
+    <string name="backup_cancelled_title">백업을 그만뒀어요</string>
+    <string name="backup_cancelled_body">저장할 곳을 고르지 않아서 백업 파일을 만들지 않았어요.</string>
+    <string name="backup_no_picker_body">이 폰에서 저장할 곳을 고르는 화면을 열 수 없었어요.</string>
+
     <!-- Errors -->
     <string name="error_unexpected">문제가 생겨서 끝내지 못했어요. 금고는 그대로예요. 다시 해 주세요. (%1$s)</string>
 </resources>

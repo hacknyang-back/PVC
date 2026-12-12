@@ -1,5 +1,6 @@
 package com.hacknyang.pvm.session
 
+import com.hacknyang.pvm.backup.KdbxBackup
 import com.hacknyang.pvm.crypto.Argon2Params
 import com.hacknyang.pvm.domain.ItemKind
 import com.hacknyang.pvm.domain.VaultItem
@@ -379,6 +380,84 @@ class VaultSessionTest {
         s.lock()
         s.unlockWithPassword("60931847")
         assertEquals("Synthetic-1", s.data().items.single().password)
+    }
+
+    @Test
+    fun `a backup needs a confirmed card`() {
+        val s = session()
+        s.createVault(password)
+        assertFailsWith<IllegalStateException> { s.prepareBackup() }
+    }
+
+    @Test
+    fun `a prepared backup opens with the card and is noted without counting as a change`() {
+        val (s, code) = onboarded()
+        val kept = login("가짜은행", "Synthetic-1")
+        val trashed = login("가짜상점", "Synthetic-2")
+        s.saveItem(kept)
+        s.saveItem(kept.copy(password = "Synthetic-1b", favorite = true))
+        s.saveItem(trashed)
+        s.moveToTrash(trashed.id)
+        val revision = s.data().dataRevision
+        val prepared = s.prepareBackup()
+        val preview = KdbxBackup.read(prepared.file, code)
+        assertEquals(revision, preview.dataRevision)
+        assertEquals(1, preview.activeCount)
+        assertEquals(1, preview.trashedCount)
+        assertEquals(listOf("Synthetic-1"), preview.items.first { it.id == kept.id }.history.map { it.password })
+        val data = s.data()
+        assertEquals(revision, data.dataRevision)
+        val attempt = data.backups.single()
+        assertEquals(prepared.attemptId, attempt.attemptId)
+        assertEquals(prepared.sha256, attempt.sha256)
+        assertNull(attempt.savedAt)
+        assertTrue(data.changedSinceBackup)
+    }
+
+    @Test
+    fun `a backup saved while unlocked is recorded at once`() {
+        val (s, _) = onboarded()
+        s.saveItem(login("가짜은행", "Synthetic-1"))
+        val prepared = s.prepareBackup()
+        clock += 7_000
+        s.recordBackupSaved(prepared.attemptId, "금고냥-백업.kdbx", readBackOk = true)
+        val attempt = s.data().backups.single()
+        assertEquals(Instant.ofEpochMilli(clock), attempt.savedAt)
+        assertEquals("금고냥-백업.kdbx", attempt.locationName)
+        assertEquals(true, attempt.readBackOk)
+        assertFalse(s.data().changedSinceBackup)
+        assertFalse(File(folder.root, "backup.pending").exists())
+        s.saveItem(login("가짜상점", "Synthetic-2"))
+        assertTrue(s.data().changedSinceBackup)
+    }
+
+    @Test
+    fun `a backup that finishes after a lock is recorded at the next unlock`() {
+        val (s, _) = onboarded()
+        s.saveItem(login("가짜은행", "Synthetic-1"))
+        val prepared = s.prepareBackup()
+        s.lock()
+        s.recordBackupSaved(prepared.attemptId, "a|b.kdbx", readBackOk = null)
+        s.recordBackupSaved(UUID.randomUUID(), "남의 것.kdbx", readBackOk = true)
+        assertTrue(File(folder.root, "backup.pending").exists())
+        val again = session()
+        again.unlockWithPassword(password)
+        val attempt = again.data().backups.single()
+        assertEquals("a|b.kdbx", attempt.locationName)
+        assertNull(attempt.readBackOk)
+        assertFalse(again.data().changedSinceBackup)
+        assertFalse(File(folder.root, "backup.pending").exists())
+    }
+
+    @Test
+    fun `a damaged pending record is ignored and does not block the unlock`() {
+        val (s, _) = onboarded()
+        s.prepareBackup()
+        s.lock()
+        File(folder.root, "backup.pending").writeText("not a record\nx|y|z|!!\n")
+        assertIs<UnlockResult.Opened>(s.unlockWithPassword(password))
+        assertNull(s.data().backups.single().savedAt)
+        assertTrue(s.data().changedSinceBackup)
     }
 
     @Test

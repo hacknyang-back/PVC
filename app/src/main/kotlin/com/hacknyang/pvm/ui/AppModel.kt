@@ -3,7 +3,9 @@ package com.hacknyang.pvm.ui
 import android.app.Application
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.net.Uri
 import android.os.Build
+import android.provider.OpenableColumns
 import android.os.PersistableBundle
 import android.os.Handler
 import android.os.Looper
@@ -13,6 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
+import com.hacknyang.pvm.domain.BackupAttempt
 import com.hacknyang.pvm.domain.ItemKind
 import com.hacknyang.pvm.domain.VaultItem
 import com.hacknyang.pvm.keys.KeystoreBioKey
@@ -23,7 +26,14 @@ import com.hacknyang.pvm.session.FailureReport
 import com.hacknyang.pvm.session.Startup
 import com.hacknyang.pvm.session.UnlockResult
 import com.hacknyang.pvm.session.VaultSession
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.IOException
+import java.security.MessageDigest
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.UUID
 import java.util.concurrent.Executors
 import javax.crypto.Cipher
 
@@ -59,7 +69,19 @@ class HomeSummary(
     val bioAvailable: Boolean,
     val failures: FailureReport?,
     val usedPreviousFile: Boolean,
+    /** The newest backup confirmed as saved, or null. */
+    val lastBackup: BackupAttempt?,
+    val changedSinceBackup: Boolean,
 )
+
+sealed interface BackupOutcome {
+    /** [verified] false: the place could not be read again, so the copy could not be compared. */
+    class Saved(val name: String, val verified: Boolean) : BackupOutcome
+    data object Mismatch : BackupOutcome
+    data object Failed : BackupOutcome
+    data object Cancelled : BackupOutcome
+    data object NoPicker : BackupOutcome
+}
 
 sealed interface Screen {
     data object Loading : Screen
@@ -149,6 +171,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     private var bioAutoPromptDone = false
 
     init {
+        worker.execute { File(app.noBackupFilesDir, "backup-tmp").listFiles()?.forEach { it.delete() } }
         start()
     }
 
@@ -391,6 +414,8 @@ class AppModel(app: Application) : AndroidViewModel(app) {
                 bioAvailable = bioAvailable(),
                 failures = session.failureReport(),
                 usedPreviousFile = usedPreviousFile,
+                lastBackup = data.backups.filter { it.savedAt != null }.maxByOrNull { it.savedAt!! },
+                changedSinceBackup = data.changedSinceBackup,
             ),
         )
     }
@@ -565,6 +590,106 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         copied = true
         main.removeCallbacks(clearClipboard)
         main.postDelayed(clearClipboard, CLIP_CLEAR_MS)
+    }
+
+    // --- backup ---
+
+    private class BackupJob(val attemptId: UUID, val file: File, val sha256: String)
+
+    private val backupTemp = File(app.noBackupFilesDir, "backup-tmp")
+
+    /** The encrypted file waiting for a destination. Survives a lock: it holds no plaintext. */
+    @Volatile private var backupJob: BackupJob? = null
+
+    /** Opens the system's "save to" picker with the suggested file name. Set by the activity. */
+    var saveBackupTo: ((String) -> Boolean)? = null
+
+    var backupOutcome: BackupOutcome? by mutableStateOf(null)
+        private set
+    var backupCopying: Boolean by mutableStateOf(false)
+        private set
+
+    private fun sha256(bytes: ByteArray): String =
+        MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+
+    /** Step 1 (unlocked): build and verify the encrypted file, then ask where to put it. */
+    fun startBackup() = work {
+        backupTemp.listFiles()?.forEach { it.delete() }
+        backupTemp.mkdirs()
+        val prepared = session.prepareBackup()
+        val file = File(backupTemp, "${prepared.attemptId}.kdbx")
+        file.writeBytes(prepared.file)
+        check(sha256(file.readBytes()) == prepared.sha256) { "temp file differs" }
+        backupJob = BackupJob(prepared.attemptId, file, prepared.sha256)
+        val name = "금고냥-백업-" + SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date()) + ".kdbx"
+        val ui: () -> Unit = {
+            if (saveBackupTo?.invoke(name) != true) backupDestination(null, pickerMissing = true)
+        }
+        ui
+    }
+
+    /**
+     * Steps 3 to 5: copy the encrypted bytes to the chosen place, read them back and compare. The
+     * vault is usually locked by now (the picker sent the app to the background); no secret is needed.
+     */
+    fun backupDestination(uri: Uri?, pickerMissing: Boolean = false) {
+        val job = backupJob ?: return
+        backupJob = null
+        if (uri == null) {
+            worker.execute { job.file.delete() }
+            backupOutcome = if (pickerMissing) BackupOutcome.NoPicker else BackupOutcome.Cancelled
+            return
+        }
+        backupCopying = true
+        worker.execute {
+            val resolver = getApplication<Application>().contentResolver
+            val outcome: BackupOutcome = try {
+                val bytes = job.file.readBytes()
+                (resolver.openOutputStream(uri, "wt") ?: throw IOException("no stream")).use { it.write(bytes) }
+                val readBack: Boolean? = try {
+                    resolver.openInputStream(uri)?.use { input ->
+                        val limit = bytes.size + 1
+                        val out = ByteArrayOutputStream(limit)
+                        val chunk = ByteArray(64 * 1024)
+                        while (out.size() < limit) {
+                            val n = input.read(chunk, 0, minOf(chunk.size, limit - out.size()))
+                            if (n < 0) break
+                            out.write(chunk, 0, n)
+                        }
+                        sha256(out.toByteArray()) == job.sha256
+                    }
+                } catch (e: Exception) {
+                    null
+                }
+                if (readBack == false) {
+                    BackupOutcome.Mismatch
+                } else {
+                    val name = try {
+                        resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                            if (c.moveToFirst()) c.getString(0) else null
+                        }
+                    } catch (e: Exception) {
+                        null
+                    } ?: "?"
+                    session.recordBackupSaved(job.attemptId, name, readBack)
+                    BackupOutcome.Saved(name, verified = readBack == true)
+                }
+            } catch (e: Exception) {
+                BackupOutcome.Failed
+            } finally {
+                job.file.delete()
+            }
+            main.post {
+                backupCopying = false
+                backupOutcome = outcome
+            }
+        }
+    }
+
+    fun backupOutcomeSeen() {
+        backupOutcome = null
+        // If the vault was opened again meanwhile, the home page shows the new backup state.
+        if (screen is Screen.Home) goHome()
     }
 
     override fun onCleared() {
