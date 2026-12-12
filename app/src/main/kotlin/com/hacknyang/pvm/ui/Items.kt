@@ -519,6 +519,13 @@ internal fun ItemViewScreen(model: AppModel, item: VaultItem) {
             Text(stringResource(R.string.item_history, item.history.size), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         NoticeBox(model)
+        if (item.kind.hasUsername) {
+            TextButton({ model.newItemLike(item) }, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = !model.busy) {
+                Icon(LineIcons.Plus, null, Modifier.size(20.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.item_add_account))
+            }
+        }
         TextButton({ model.setFavorite(item, !item.favorite) }, Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = !model.busy) {
             Icon(LineIcons.Star, null, Modifier.size(20.dp))
             Spacer(Modifier.width(8.dp))

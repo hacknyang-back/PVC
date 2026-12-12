@@ -5,43 +5,50 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.hacknyang.pvm.R
+import androidx.compose.ui.unit.sp
 import com.hacknyang.pvm.domain.ItemKind
 import com.hacknyang.pvm.policy.PasswordRejection
 import com.hacknyang.pvm.policy.VaultPasswordPolicy
-import kotlinx.coroutines.delay
+import com.hacknyang.pvm.R
 import java.text.DateFormat
 import java.util.Date
+import kotlinx.coroutines.delay
 
 @Composable
 fun App(model: AppModel) {
@@ -135,9 +142,16 @@ private fun WelcomeScreen(model: AppModel) {
             LinkButton(stringResource(R.string.restore_action), enabled = !model.busy) { model.startRestore() }
         },
     ) {
-        Body(stringResource(R.string.welcome_body_1))
-        Body(stringResource(R.string.welcome_body_2))
-        Body(stringResource(R.string.welcome_body_3))
+        SeriesCard {
+            SeriesRow(LineIcons.Lock, stringResource(R.string.welcome_row_vault), stringResource(R.string.welcome_row_vault_detail), first = true)
+            SeriesRow(LineIcons.Shield, stringResource(R.string.welcome_row_offline), stringResource(R.string.welcome_row_offline_detail), tint = Brand.Good)
+        }
+        // The three steps really are a sequence, so they are numbered.
+        SeriesCard(title = stringResource(R.string.welcome_prepare)) {
+            StepRow(1, stringResource(R.string.welcome_row_password), stringResource(R.string.welcome_row_password_detail), first = true)
+            StepRow(2, stringResource(R.string.welcome_row_card), stringResource(R.string.welcome_row_card_detail))
+            StepRow(3, stringResource(R.string.welcome_row_bio), stringResource(R.string.welcome_row_bio_detail))
+        }
         Info(stringResource(R.string.welcome_paper))
         NoticeBox(model)
     }
@@ -179,6 +193,11 @@ private fun NewPasswordScreen(model: AppModel, purpose: PasswordPurpose) {
             },
         ),
         busy = model.busy,
+        header = if (purpose == PasswordPurpose.FIRST && model.onboarding) {
+            { SetupHeader(stringResource(if (again) R.string.password_again_title else R.string.password_new_title), 1) }
+        } else {
+            null
+        },
         bottom = {
             PinPad(
                 resetKey = round,
@@ -226,15 +245,18 @@ private fun CardIntroScreen(model: AppModel) {
     Page(
         stringResource(R.string.card_intro_title),
         busy = model.busy,
+        header = setupHeader(model, stringResource(R.string.card_intro_title), 2),
         bottom = {
             BigButton(stringResource(R.string.card_intro_start), enabled = !model.busy) { model.startCard() }
             LinkButton(stringResource(R.string.action_later), enabled = !model.busy) { askSkip = true }
         },
     ) {
-        Body(stringResource(R.string.card_intro_body_1))
-        Body(stringResource(R.string.card_intro_body_2))
-        Body(stringResource(R.string.card_intro_body_3))
-        Info(stringResource(R.string.card_intro_body_4))
+        SeriesCard {
+            SeriesRow(LineIcons.Card, stringResource(R.string.card_intro_row_key), stringResource(R.string.card_intro_body_1), first = true)
+            SeriesRow(LineIcons.Pencil, stringResource(R.string.card_intro_row_write), stringResource(R.string.card_intro_body_2))
+            SeriesRow(LineIcons.Check, stringResource(R.string.card_intro_row_check), stringResource(R.string.card_intro_body_3))
+        }
+        Warning(stringResource(R.string.card_intro_body_4))
         NoticeBox(model)
     }
     if (askSkip) {
@@ -262,6 +284,7 @@ private fun CardWriteScreen(model: AppModel, screen: Screen.CardWrite) {
     Page(
         stringResource(R.string.card_write_title),
         busy = model.busy,
+        header = setupHeader(model, stringResource(R.string.card_write_title), 2),
         bottom = {
             if (screen.printed) {
                 BigButton(stringResource(R.string.card_print_got_it), enabled = !model.busy) { model.cardWritten(code, printed = true) }
@@ -322,6 +345,7 @@ private fun CardVerifyScreen(model: AppModel, screen: Screen.CardVerify) {
     Page(
         stringResource(R.string.card_verify_title),
         busy = model.busy,
+        header = setupHeader(model, stringResource(R.string.card_verify_title), 2),
         bottom = {
             NumberPad(enabled = !model.busy, onDigit = { model.dismissNotice(); input.digit(it) }, onDelete = input::delete)
             BigButton(stringResource(R.string.card_verify_check), enabled = !model.busy && input.allRight) {
@@ -372,10 +396,11 @@ private fun CardConfirmedScreen(model: AppModel) {
     Page(
         stringResource(R.string.card_confirmed_title),
         busy = model.busy,
+        header = setupHeader(model, stringResource(R.string.card_confirmed_title), 2),
         bottom = { BigButton(stringResource(R.string.action_next), enabled = !model.busy) { model.cardConfirmedSeen() } },
     ) {
-        Body(stringResource(R.string.card_confirmed_body))
-        Info(stringResource(R.string.key_sentence))
+        DoneBadge()
+        Text(stringResource(R.string.card_confirmed_body), style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
     }
 }
 
@@ -385,6 +410,7 @@ private fun BioOfferScreen(model: AppModel, reason: BioReason) {
     Page(
         stringResource(R.string.bio_offer_title),
         busy = model.busy,
+        header = if (reason == BioReason.FIRST) setupHeader(model, stringResource(R.string.bio_offer_title), 3) else null,
         bottom = {
             BigButton(stringResource(R.string.bio_offer_enable), enabled = !model.busy) { model.enrolBio() }
             LinkButton(stringResource(if (reason == BioReason.FIRST) R.string.bio_offer_skip else R.string.action_later), enabled = !model.busy) { model.skipBio() }
@@ -395,7 +421,12 @@ private fun BioOfferScreen(model: AppModel, reason: BioReason) {
             BioReason.REBOUND -> Info(stringResource(R.string.bio_offer_rebound))
             else -> Unit
         }
-        Body(stringResource(R.string.bio_offer_body))
+        Box(Modifier.fillMaxWidth().padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(112.dp).background(Brand.AccentMist, CircleShape), contentAlignment = Alignment.Center) {
+                Icon(LineIcons.Fingerprint, null, Modifier.size(60.dp), tint = Brand.AccentDeep)
+            }
+        }
+        Text(stringResource(R.string.bio_offer_body), style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
         NoticeBox(model)
     }
 }
@@ -406,10 +437,74 @@ private fun FinishScreen(model: AppModel) {
     Page(
         stringResource(R.string.finish_title),
         busy = model.busy,
+        header = setupHeader(model, stringResource(R.string.finish_title), 4),
         bottom = { BigButton(stringResource(R.string.finish_go), enabled = !model.busy) { model.finishOnboarding() } },
     ) {
-        Info(stringResource(R.string.key_sentence))
-        Body(stringResource(R.string.finish_backup))
+        GuardianMascot()
+        KeyCard()
+        Info(stringResource(R.string.finish_backup))
+    }
+}
+
+private const val SETUP_STEPS = 4
+
+/** The header of a first-run page: which step of four, as text and as a bar, then the title. */
+@Composable
+private fun SetupHeader(title: String, step: Int) {
+    Text(stringResource(R.string.setup_step, step, SETUP_STEPS), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = Brand.Accent)
+    Spacer(Modifier.height(8.dp))
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        for (i in 1..SETUP_STEPS) {
+            Box(Modifier.weight(1f).height(5.dp).background(if (i <= step) Brand.Accent else Color.White.copy(alpha = 0.18f), RoundedCornerShape(50)))
+        }
+    }
+    Spacer(Modifier.height(16.dp))
+    Text(title, style = MaterialTheme.typography.headlineSmall, color = Color.White, modifier = Modifier.semantics { heading() })
+}
+
+/** A step header only while the first run is going on; the same pages opened later from settings keep the plain title. */
+@Composable
+private fun setupHeader(model: AppModel, title: String, step: Int): (@Composable ColumnScope.() -> Unit)? =
+    if (model.onboarding) ({ SetupHeader(title, step) }) else null
+
+/** A numbered row: used only where the rows are steps done in this order. */
+@Composable
+private fun StepRow(number: Int, title: String, detail: String, first: Boolean = false) {
+    Column {
+        if (!first) HorizontalDivider(Modifier.padding(start = 68.dp), color = MaterialTheme.colorScheme.outlineVariant)
+        Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 18.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(36.dp).background(Brand.Night, CircleShape), contentAlignment = Alignment.Center) {
+                Text("$number", color = Brand.Accent, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp)
+            }
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleMedium)
+                Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+/** A large tick for a step that has just succeeded. */
+@Composable
+private fun DoneBadge() {
+    Box(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 4.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(104.dp).background(Brand.Good.copy(alpha = 0.12f), CircleShape), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(72.dp).background(Brand.Good, CircleShape), contentAlignment = Alignment.Center) {
+                Icon(LineIcons.Check, null, Modifier.size(40.dp), tint = Color.White)
+            }
+        }
+    }
+}
+
+/** The four ways in, as rows: the key sentence of the spec, one idea per line. */
+@Composable
+private fun KeyCard() {
+    SeriesCard(title = stringResource(R.string.key_title)) {
+        SeriesRow(LineIcons.Fingerprint, stringResource(R.string.key_row_bio), first = true)
+        SeriesRow(LineIcons.Key, stringResource(R.string.key_row_password))
+        SeriesRow(LineIcons.Card, stringResource(R.string.key_row_card))
+        SeriesRow(LineIcons.Download, stringResource(R.string.key_row_backup), tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -538,7 +633,9 @@ private fun RestoreCodeScreen(model: AppModel, screen: Screen.RestoreCode) {
             BigButton(stringResource(R.string.restore_code_open), enabled = !model.busy) { model.restoreCodeEntered(input.text) }
         },
     ) {
-        Body(stringResource(R.string.restore_code_body, screen.fileName))
+        SeriesCard {
+            SeriesRow(LineIcons.Download, screen.fileName, stringResource(R.string.restore_code_hint), first = true)
+        }
         CodeGrid(input.groups, input = input, large = false)
         NoticeBox(model)
     }
@@ -588,9 +685,10 @@ private fun PracticeResultScreen(model: AppModel, summary: RestoreSummary) {
         busy = model.busy,
         bottom = { BigButton(stringResource(R.string.action_ok), enabled = !model.busy) { model.practiceDone() } },
     ) {
-        Info(stringResource(R.string.practice_done_body))
+        DoneBadge()
+        Text(stringResource(R.string.practice_done_body), style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
         BackupSummaryLines(summary)
-        Body(stringResource(R.string.practice_done_after))
+        Text(stringResource(R.string.practice_done_after), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -599,10 +697,12 @@ private fun BackupSummaryLines(summary: RestoreSummary) {
     run {
         val unknown = stringResource(R.string.restore_preview_unknown)
         val madeAt = summary.createdAtMs?.let { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(it)) } ?: unknown
-        Body(stringResource(R.string.restore_preview_file, summary.fileName))
-        Body(stringResource(R.string.restore_preview_made, madeAt))
-        Body(stringResource(R.string.restore_preview_revision, summary.dataRevision?.toString() ?: unknown))
-        Body(stringResource(R.string.restore_preview_counts, summary.activeCount, summary.trashedCount))
+        SeriesCard(title = stringResource(R.string.backup_summary_title)) {
+            SeriesRow(LineIcons.Download, stringResource(R.string.backup_row_file), summary.fileName, first = true)
+            SeriesRow(LineIcons.Clock, stringResource(R.string.backup_row_made), madeAt)
+            SeriesRow(LineIcons.Restore, stringResource(R.string.backup_row_revision), stringResource(R.string.backup_row_revision_value, summary.dataRevision?.toString() ?: unknown))
+            SeriesRow(LineIcons.Box, stringResource(R.string.backup_row_counts), stringResource(R.string.backup_row_counts_value, summary.activeCount, summary.trashedCount))
+        }
         if (summary.unsupported.isNotEmpty()) {
             Warning(stringResource(R.string.restore_preview_unsupported) + "\n" + summary.unsupported.joinToString("\n") { "· $it" })
         }

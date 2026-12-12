@@ -222,6 +222,9 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         private set
 
     @Volatile private var inOnboarding = false
+
+    /** True while the first-run steps are on screen: they show which step of four this is. */
+    val onboarding: Boolean get() = inOnboarding
     @Volatile private var onboardingPassword: String? = null
     @Volatile private var bioSlotDead = false
     @Volatile private var lockedInfo: Startup.Locked? = null
@@ -749,6 +752,14 @@ class AppModel(app: Application) : AndroidViewModel(app) {
 
     fun newItem(kind: ItemKind) {
         screen = Screen.ItemEdit(null, kind)
+    }
+
+    /** One item holds one account, as in KeePass; a second account on the same site is a new item with the same name and address. */
+    fun newItemLike(item: VaultItem) {
+        screen = Screen.ItemEdit(null, item.kind).also {
+            it.draft.title = item.title
+            it.draft.url = item.url
+        }
     }
 
     fun editItem(item: VaultItem) {

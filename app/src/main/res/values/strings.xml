@@ -249,7 +249,7 @@
 
     <!-- Restore -->
     <string name="restore_action">백업에서 복구하기</string>
-    <string name="restore_code_title">복구 카드의 숫자를 입력해 주세요</string>
+    <string name="restore_code_title">복구 카드 숫자 입력</string>
     <string name="restore_code_body">고른 파일: %1$s\n백업 파일은 복구 카드로만 열려요. 카드에 적힌 숫자 44자리를 입력해 주세요.</string>
     <string name="restore_code_open">백업 열어 보기</string>
     <string name="restore_preview_title">이 백업으로 복구할까요?</string>
@@ -301,7 +301,7 @@
     <string name="settings_restore">복구 연습과 되돌리기</string>
     <string name="practice_action">복구 연습하기</string>
     <string name="practice_intro_body">백업 파일과 복구 카드로 금고가 정말 되살아나는지 미리 확인해요. 금고는 하나도 바뀌지 않아요.\n\n파일을 고르는 동안 금고가 잠겨요. 연습이 끝나면 다시 열어 주세요.</string>
-    <string name="practice_code_title">복구 연습: 복구 카드의 숫자를 입력해 주세요</string>
+    <string name="practice_code_title">복구 연습: 카드 숫자 입력</string>
     <string name="practice_done_title">복구 연습 성공</string>
     <string name="practice_done_body">이 백업 파일과 복구 카드로 금고를 되살릴 수 있어요. 금고는 바뀌지 않았고, 열어 본 내용도 지웠어요.</string>
     <string name="practice_done_after">확인을 누르면 잠금 화면으로 돌아가요.</string>
@@ -321,4 +321,36 @@
     <string name="archive_delete_confirm">지우기</string>
     <string name="brand_product" translatable="false">Vault (볼트)</string>
     <string name="brand_tag">비밀번호·금고</string>
+    <!-- First run and backup, series rows (2026-12-13 design) -->
+    <string name="setup_step">처음 설정 %1$d / %2$d</string>
+    <string name="welcome_row_vault">이 폰 안의 금고에 잠가요</string>
+    <string name="welcome_row_vault_detail">비밀번호를 이 폰 안에서만 보관해요.</string>
+    <string name="welcome_row_offline">인터넷을 쓰지 않아요</string>
+    <string name="welcome_row_offline_detail">회원가입도, 광고도 없어요.</string>
+    <string name="welcome_prepare">시작하려면 세 가지를 준비해요</string>
+    <string name="welcome_row_password">금고 비밀번호 정하기</string>
+    <string name="welcome_row_password_detail">8자리 이상 숫자</string>
+    <string name="welcome_row_card">종이에 복구 카드 적기</string>
+    <string name="welcome_row_card_detail">비밀번호를 잊었을 때 쓰는 마지막 열쇠</string>
+    <string name="welcome_row_bio">지문으로 열기 켜기</string>
+    <string name="welcome_row_bio_detail">하고 싶을 때만 (선택)</string>
+    <string name="card_intro_row_key">마지막 열쇠예요</string>
+    <string name="card_intro_row_write">종이에 직접 적어요</string>
+    <string name="card_intro_row_check">적은 것을 보고 확인해요</string>
+    <string name="key_row_bio">평소에는 지문으로</string>
+    <string name="key_row_password">지문이 안 되면 금고 비밀번호로</string>
+    <string name="key_row_card">비밀번호를 잊으면 복구 카드로</string>
+    <string name="key_row_backup">백업 파일은 복구 카드로만 열려요</string>
+    <string name="key_title">금고를 여는 방법</string>
+    <string name="backup_row_file">파일</string>
+    <string name="backup_row_made">백업을 만든 때</string>
+    <string name="backup_row_revision">저장 순번</string>
+    <string name="backup_row_revision_value">%1$s번째 상태</string>
+    <string name="backup_row_counts">들어 있는 것</string>
+    <string name="backup_row_counts_value">%1$d개 (휴지통 %2$d개 따로)</string>
+    <string name="backup_summary_title">백업 파일 내용</string>
+    <string name="restore_code_file">고른 파일: %1$s</string>
+    <string name="restore_code_hint">백업 파일은 복구 카드로만 열려요. 카드에 적힌 숫자 44자리를 입력해 주세요.</string>
+    <string name="item_add_account">이 사이트에 다른 계정 추가</string>
+    <string name="item_accounts_here">이 사이트에 저장한 계정 %1$d개</string>
 </resources>
