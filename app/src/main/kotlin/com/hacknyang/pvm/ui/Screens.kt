@@ -51,6 +51,8 @@ fun App(model: AppModel) {
             Warning(stringResource(R.string.damaged_body))
         }
         is Screen.Home -> HomeScreen(model, screen.summary)
+        is Screen.Settings -> SettingsScreen(model, screen.status)
+        Screen.CurrentPassword -> CurrentPasswordScreen(model, remainingSeconds(model.waitUntilElapsed)) { WaitBox(it) }
         is Screen.ItemView -> ItemViewScreen(model, screen.item)
         is Screen.ItemEdit -> ItemEditScreen(model, screen)
         is Screen.Trash -> TrashScreen(model, screen.items)
@@ -153,11 +155,13 @@ private fun NewPasswordScreen(model: AppModel, purpose: PasswordPurpose) {
         first = null
         round++
     }
+    BackHandler(enabled = !again && purpose == PasswordPurpose.CHANGE && !model.busy) { model.leaveChangePassword() }
     Page(
         title = stringResource(
             when {
                 again -> R.string.password_again_title
                 purpose == PasswordPurpose.FIRST -> R.string.password_new_title
+                purpose == PasswordPurpose.CHANGE -> R.string.change_new_title
                 else -> R.string.password_recovered_title
             },
         ),
@@ -191,6 +195,7 @@ private fun NewPasswordScreen(model: AppModel, purpose: PasswordPurpose) {
                     again -> R.string.password_again_body
                     purpose == PasswordPurpose.FIRST -> R.string.password_new_body
                     purpose == PasswordPurpose.RESTORE -> R.string.password_restore_body
+                    purpose == PasswordPurpose.CHANGE -> R.string.change_new_body
                     else -> R.string.password_recovered_body
                 },
             ),

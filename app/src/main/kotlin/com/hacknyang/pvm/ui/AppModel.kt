@@ -21,6 +21,8 @@ import com.hacknyang.pvm.domain.BackupAttempt
 import com.hacknyang.pvm.domain.ItemKind
 import com.hacknyang.pvm.domain.VaultItem
 import com.hacknyang.pvm.keys.KeystoreBioKey
+import com.hacknyang.pvm.keys.KeystoreDeviceKey
+import com.hacknyang.pvm.session.PasswordChange
 import com.hacknyang.pvm.keys.KeystoreKeyring
 import com.hacknyang.pvm.policy.RecoveryCode
 import com.hacknyang.pvm.session.CardResult
@@ -42,7 +44,7 @@ import javax.crypto.Cipher
 private const val CLIP_LABEL = "금고냥"
 private const val CLIP_CLEAR_MS = 30_000L
 
-enum class PasswordPurpose { FIRST, AFTER_RECOVERY, RESTORE }
+enum class PasswordPurpose { FIRST, AFTER_RECOVERY, RESTORE, CHANGE }
 
 enum class HomeFilter { ALL, FAVORITE, LOGIN, LIFE, DEVICE, NOTE }
 
@@ -70,6 +72,12 @@ enum class Notice {
 
 /** Groups typed back from a printed card (ADR-024). */
 const val PRINTED_CHECK_GROUPS = 3
+
+/**
+ * What the protection page shows (spec 2.7 security status). [keyLevel] null: not tied to this
+ * phone. [internet] null: the permission list could not be read.
+ */
+class SecurityStatus(val home: HomeSummary, val keyLevel: KeystoreDeviceKey.Level?, val internet: Boolean?)
 
 class HomeSummary(
     /** Items outside the trash: favourites first, then by title. */
@@ -133,6 +141,10 @@ sealed interface Screen {
     }
     data object Damaged : Screen
     class Home(val summary: HomeSummary) : Screen
+    class Settings(val status: SecurityStatus) : Screen
+
+    /** First step of "change the vault password": the current one. */
+    data object CurrentPassword : Screen
     class ItemView(val item: VaultItem) : Screen
 
     /** [original] null means a new item of [kind]. */
@@ -299,6 +311,8 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         copied = null
         justSaved = false
         restoreJob = null
+        pendingCurrent = null
+        passwordChanged = false
         holdingForPrint = false
         inOnboarding = false
         onboardingPassword = null
@@ -519,6 +533,43 @@ class AppModel(app: Application) : AndroidViewModel(app) {
                 inOnboarding = true
                 show(nextAfterCard(bioDropped = false))
             }
+            PasswordPurpose.CHANGE -> {
+                val current = pendingCurrent ?: throw IllegalStateException("current password not typed")
+                pendingCurrent = null
+                when (val result = session.changePassword(current, password)) {
+                    PasswordChange.Changed -> {
+                        val next = settings()
+                        val ui: () -> Unit = {
+                            passwordChanged = true
+                            screen = next
+                        }
+                        ui
+                    }
+                    is PasswordChange.Wrong -> {
+                        val ui: () -> Unit = {
+                            failuresInARow = result.failuresInARow
+                            setWait(result.waitMs)
+                            notice = Notice.PASSWORD_WRONG
+                            screen = Screen.CurrentPassword
+                        }
+                        ui
+                    }
+                    is PasswordChange.MustWait -> {
+                        val ui: () -> Unit = {
+                            setWait(result.remainingMs)
+                            screen = Screen.CurrentPassword
+                        }
+                        ui
+                    }
+                    PasswordChange.DeviceKeyUnavailable -> {
+                        val ui: () -> Unit = {
+                            notice = Notice.DEVICE_KEY
+                            screen = Screen.CurrentPassword
+                        }
+                        ui
+                    }
+                }
+            }
             PasswordPurpose.AFTER_RECOVERY -> {
                 session.setPasswordAfterRecovery(password)
                 show(afterKeysSettled().let { next ->
@@ -599,6 +650,61 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     fun finishOnboarding() = work {
         inOnboarding = false
         show(home())
+    }
+
+    // --- settings and protection status ---
+
+    /** The current password typed for a change. Memory only; dropped on lock and once used. */
+    @Volatile private var pendingCurrent: String? = null
+
+    /** True right after the vault password was changed, for the line on the settings page. */
+    var passwordChanged: Boolean by mutableStateOf(false)
+        private set
+
+    fun openSettings() = work { show(settings()) }
+
+    /** Worker thread. Reads the state as the system reports it; nothing is guessed. */
+    private fun settings(): Screen.Settings {
+        val summary = home().summary
+        val level = if (summary.deviceBound) {
+            KeystoreDeviceKey.aliasesFor(session.vaultId).map(KeystoreDeviceKey::level).firstOrNull() ?: KeystoreDeviceKey.Level.UNKNOWN
+        } else {
+            null
+        }
+        val internet = try {
+            val app = getApplication<Application>()
+            @Suppress("DEPRECATION")
+            val info = app.packageManager.getPackageInfo(app.packageName, android.content.pm.PackageManager.GET_PERMISSIONS)
+            info.requestedPermissions?.contains(android.Manifest.permission.INTERNET) ?: false
+        } catch (e: Exception) {
+            null
+        }
+        return Screen.Settings(SecurityStatus(summary, level, internet))
+    }
+
+    fun openChangePassword() {
+        notice = null
+        passwordChanged = false
+        screen = Screen.CurrentPassword
+    }
+
+    fun currentPasswordTyped(password: String) {
+        pendingCurrent = password
+        notice = null
+        screen = Screen.NewPassword(PasswordPurpose.CHANGE)
+    }
+
+    fun leaveChangePassword() {
+        pendingCurrent = null
+        notice = null
+        openSettings()
+    }
+
+    /** Turns fingerprint unlocking off: the slot leaves the file and its key leaves the key store. */
+    fun turnOffBio() = work {
+        session.removeBio()
+        KeystoreBioKey.delete(KeystoreBioKey.aliasFor(session.vaultId))
+        show(settings())
     }
 
     // --- items ---

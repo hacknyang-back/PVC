@@ -230,26 +230,8 @@ internal fun HomeScreen(model: AppModel, summary: HomeSummary) {
         if (summary.trashCount > 0) {
             LinkButton(stringResource(R.string.home_trash, summary.trashCount), enabled = !model.busy) { model.openTrash() }
         }
-        Spacer(Modifier.heightIn(min = 16.dp))
-        Text(stringResource(R.string.home_status_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-        StatusLine(summary.deviceBound, stringResource(if (summary.deviceBound) R.string.home_status_bound else R.string.home_status_unbound))
-        StatusLine(summary.cardConfirmed, stringResource(if (summary.cardConfirmed) R.string.home_status_card_ok else R.string.home_status_card_missing))
-        Text(
-            (if (summary.bioOn) "✓ " else "- ") + stringResource(if (summary.bioOn) R.string.home_status_bio_on else R.string.home_status_bio_off),
-            style = MaterialTheme.typography.bodyLarge,
-        )
-        when {
-            !summary.cardConfirmed -> StatusLine(false, stringResource(R.string.backup_status_need_card))
-            lastBackup == null -> StatusLine(false, stringResource(R.string.backup_status_none))
-            summary.changedSinceBackup -> StatusLine(false, stringResource(R.string.backup_status_changed, lastBackup))
-            else -> StatusLine(true, stringResource(R.string.backup_status_ok, lastBackup))
-        }
-        if (summary.cardConfirmed) {
-            QuietButton(stringResource(R.string.backup_action), enabled = !model.busy) { backupIntro = true }
-        }
-        if (!summary.bioOn && summary.bioAvailable) {
-            QuietButton(stringResource(R.string.home_bio_action), enabled = !model.busy) { model.openBioOffer() }
-        }
+        Spacer(Modifier.heightIn(min = 8.dp))
+        QuietButton("⚙ " + stringResource(R.string.settings_title), enabled = !model.busy) { model.openSettings() }
         NoticeBox(model)
     }
     val failures = summary.failures

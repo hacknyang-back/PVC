@@ -86,6 +86,13 @@ sealed interface UnlockResult {
     data object Damaged : UnlockResult
 }
 
+sealed interface PasswordChange {
+    data object Changed : PasswordChange
+    data class Wrong(val failuresInARow: Int, val waitMs: Long) : PasswordChange
+    data class MustWait(val remainingMs: Long) : PasswordChange
+    data object DeviceKeyUnavailable : PasswordChange
+}
+
 sealed interface CardResult {
     /** [bioDropped]: the fingerprint slot went away with the old data key and can be enrolled again. */
     data class Confirmed(val bioDropped: Boolean) : CardResult
@@ -528,6 +535,56 @@ class VaultSession(
             adopt(sealed)
             mustSetPassword = false
         } finally {
+            secret.fill(0)
+        }
+    }
+
+    /**
+     * Ordinary change from settings: the current password is asked again, and a wrong one counts
+     * and waits like on the lock screen (ADR-017), because whoever holds an open phone could
+     * otherwise try passwords here. Same data key, so the fingerprint slot keeps working. A bound
+     * vault gets a new device key under a new name, as in every other key change (ADR-016).
+     */
+    fun changePassword(current: String, newPassword: String): PasswordChange {
+        check(VaultPasswordPolicy.check(newPassword, digitsOnly = false) == null) { "password not allowed" }
+        val remaining = waitRemainingMs()
+        if (remaining > 0) return PasswordChange.MustWait(remaining)
+        val booked = AttemptThrottle.begin(lockStore.load(), now())
+        lockStore.save(booked)
+        val state = state()
+        val vaultId = state.header.vaultId
+        val old = VaultPasswordPolicy.toKdfInput(current)
+        val secret = VaultPasswordPolicy.toKdfInput(newPassword)
+        try {
+            try {
+                VaultCrypto.openWithPassword(VaultFormat.parse(store.current.readBytes()), old, keyring.binders(vaultId)).vault.wipe()
+            } catch (e: WrongSecretException) {
+                return PasswordChange.Wrong(booked.consecutiveFailures, AttemptThrottle.waitAfter(booked.consecutiveFailures))
+            } catch (e: DeviceKeyUnavailableException) {
+                lockStore.save(AttemptThrottle.refund(booked))
+                return PasswordChange.DeviceKeyUnavailable
+            }
+            lockStore.save(AttemptThrottle.succeeded(booked))
+            if (!deviceBound) {
+                val sealed = VaultCrypto.changePassword(state, secret, pwParams)
+                store.commitKeyChange(sealed.fileBytes) { VaultCrypto.openWithSecret(it, SlotType.PW, secret).wipe() }
+                adopt(sealed)
+                return PasswordChange.Changed
+            }
+            val key = keyring.create(vaultId)
+            val sealed = try {
+                VaultCrypto.changePassword(state, secret, pwParams, binder = key.binder).also { next ->
+                    store.commitKeyChange(next.fileBytes) { VaultCrypto.openWithSecret(it, SlotType.PW, secret, key.binder).wipe() }
+                }
+            } catch (e: Exception) {
+                keyring.delete(key.alias)
+                throw e
+            }
+            keyring.deleteOthers(vaultId, keep = key.alias)
+            adopt(sealed)
+            return PasswordChange.Changed
+        } finally {
+            old.fill(0)
             secret.fill(0)
         }
     }

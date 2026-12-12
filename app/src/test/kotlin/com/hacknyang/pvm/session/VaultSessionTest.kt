@@ -531,4 +531,50 @@ class VaultSessionTest {
         assertNull(session().failureReport())
         assertTrue(folder.root.listFiles()!!.isNotEmpty())
     }
+
+    @Test
+    fun `changing the password keeps items, the card and the fingerprint slot, and drops the old password`() {
+        val (s, code) = onboarded()
+        s.saveItem(login("Naver", "pw-1"))
+        s.setBio(FakeBio())
+        assertEquals(PasswordChange.Changed, s.changePassword(password, "58203917"))
+        assertTrue(s.deviceBound)
+        assertTrue(s.hasBioSlot)
+        assertEquals(1, keyring.keys.size)
+        s.lock()
+        val later = session()
+        later.startup()
+        assertIs<UnlockResult.Wrong>(later.unlockWithPassword(password))
+        clock += 60_000
+        assertIs<UnlockResult.Opened>(later.unlockWithPassword("58203917"))
+        assertEquals("pw-1", later.data().items.single().password)
+        later.lock()
+        assertIs<UnlockResult.Opened>(later.unlockWithRecoveryCode(code))
+    }
+
+    @Test
+    fun `a wrong current password changes nothing and counts as a wrong entry`() {
+        val (s, _) = onboarded()
+        val before = File(folder.root, "vault.pvm").takeIf { it.exists() }?.readBytes()
+        val result = assertIs<PasswordChange.Wrong>(s.changePassword("11223344", "58203917"))
+        assertEquals(1, result.failuresInARow)
+        if (before != null) assertTrue(before.contentEquals(File(folder.root, "vault.pvm").readBytes()))
+        s.lock()
+        val later = session()
+        later.startup()
+        assertIs<UnlockResult.Opened>(later.unlockWithPassword(password))
+    }
+
+    @Test
+    fun `an unbound vault can change its password too`() {
+        val s = session()
+        s.createVault(password)
+        assertEquals(PasswordChange.Changed, s.changePassword(password, "58203917"))
+        assertFalse(s.deviceBound)
+        assertTrue(keyring.keys.isEmpty())
+        s.lock()
+        val later = session()
+        later.startup()
+        assertIs<UnlockResult.Opened>(later.unlockWithPassword("58203917"))
+    }
 }
