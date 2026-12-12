@@ -57,7 +57,8 @@ fun App(model: AppModel) {
         is Screen.ItemEdit -> ItemEditScreen(model, screen)
         is Screen.Trash -> TrashScreen(model, screen.items)
         is Screen.RestoreCode -> RestoreCodeScreen(model, screen)
-        is Screen.RestorePreview -> RestorePreviewScreen(model, screen.summary)
+        is Screen.RestorePreview -> RestorePreviewScreen(model, screen)
+        is Screen.PracticeResult -> PracticeResultScreen(model, screen.summary)
     }
     BackupDialogs(model)
 }
@@ -499,7 +500,7 @@ private fun RestoreCodeScreen(model: AppModel, screen: Screen.RestoreCode) {
     KeepScreenOn()
     BackHandler { if (!model.busy) model.cancelRestore() }
     Page(
-        stringResource(R.string.restore_code_title),
+        stringResource(if (screen.mode == RestoreMode.PRACTICE) R.string.practice_code_title else R.string.restore_code_title),
         busy = model.busy,
         bottom = {
             NumberPad(enabled = !model.busy, onDigit = { model.dismissNotice(); input.digit(it) }, onDelete = input::delete)
@@ -513,16 +514,58 @@ private fun RestoreCodeScreen(model: AppModel, screen: Screen.RestoreCode) {
 }
 
 @Composable
-private fun RestorePreviewScreen(model: AppModel, summary: RestoreSummary) {
+private fun RestorePreviewScreen(model: AppModel, screen: Screen.RestorePreview) {
+    val summary = screen.summary
+    var askArchive by remember(screen) { mutableStateOf(false) }
     BackHandler { model.cancelRestore() }
     Page(
         stringResource(R.string.restore_preview_title),
         busy = model.busy,
         bottom = {
-            BigButton(stringResource(R.string.restore_preview_apply), enabled = !model.busy) { model.restoreApproved() }
+            BigButton(stringResource(R.string.restore_preview_apply), enabled = !model.busy) {
+                // The kept vault is deleted only on a separate yes (ADR-005).
+                if (screen.archiveGoes) askArchive = true else model.restoreApproved()
+            }
             QuietButton(stringResource(R.string.action_cancel), enabled = !model.busy) { model.cancelRestore() }
         },
     ) {
+        BackupSummaryLines(summary)
+        if (screen.overExisting) Info(stringResource(R.string.restore_over_keeps))
+        Info(stringResource(R.string.restore_preview_next))
+    }
+    if (askArchive) {
+        AlertDialog(
+            onDismissRequest = { askArchive = false },
+            title = { Text(stringResource(R.string.restore_archive_goes_title)) },
+            text = { Text(stringResource(R.string.restore_archive_goes_body)) },
+            confirmButton = {
+                TextButton({
+                    askArchive = false
+                    model.restoreApproved(replaceArchive = true)
+                }) { Text(stringResource(R.string.restore_archive_goes_confirm), color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton({ askArchive = false }) { Text(stringResource(R.string.action_cancel)) } },
+        )
+    }
+}
+
+@Composable
+private fun PracticeResultScreen(model: AppModel, summary: RestoreSummary) {
+    BackHandler { model.practiceDone() }
+    Page(
+        stringResource(R.string.practice_done_title),
+        busy = model.busy,
+        bottom = { BigButton(stringResource(R.string.action_ok), enabled = !model.busy) { model.practiceDone() } },
+    ) {
+        Info(stringResource(R.string.practice_done_body))
+        BackupSummaryLines(summary)
+        Body(stringResource(R.string.practice_done_after))
+    }
+}
+
+@Composable
+private fun BackupSummaryLines(summary: RestoreSummary) {
+    run {
         val unknown = stringResource(R.string.restore_preview_unknown)
         val madeAt = summary.createdAtMs?.let { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(it)) } ?: unknown
         Body(stringResource(R.string.restore_preview_file, summary.fileName))
@@ -532,6 +575,5 @@ private fun RestorePreviewScreen(model: AppModel, summary: RestoreSummary) {
         if (summary.unsupported.isNotEmpty()) {
             Warning(stringResource(R.string.restore_preview_unsupported) + "\n" + summary.unsupported.joinToString("\n") { "· $it" })
         }
-        Info(stringResource(R.string.restore_preview_next))
     }
 }

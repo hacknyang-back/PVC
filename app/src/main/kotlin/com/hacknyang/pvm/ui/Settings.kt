@@ -66,6 +66,7 @@ internal fun SettingsScreen(model: AppModel, status: SecurityStatus) {
     var askBioOff by remember { mutableStateOf(false) }
     var askNewCard by remember { mutableStateOf(false) }
     var backupIntro by remember { mutableStateOf(false) }
+    var ask by remember { mutableStateOf<RestoreAsk?>(null) }
     BackHandler { model.goHome() }
     Page(
         stringResource(R.string.settings_title),
@@ -130,6 +131,15 @@ internal fun SettingsScreen(model: AppModel, status: SecurityStatus) {
                 QuietButton(stringResource(R.string.home_trash, home.trashCount), enabled = !model.busy) { model.openTrash() }
             }
         }
+        Section(stringResource(R.string.settings_restore)) {
+            QuietButton(stringResource(R.string.practice_action), enabled = !model.busy) { ask = RestoreAsk.PRACTICE }
+            QuietButton(stringResource(R.string.restore_over_action), enabled = !model.busy) { ask = RestoreAsk.RESTORE }
+            if (status.hasArchive) {
+                Body(stringResource(R.string.archive_kept_line))
+                QuietButton(stringResource(R.string.archive_revert_action), enabled = !model.busy) { ask = RestoreAsk.REVERT }
+                QuietButton(stringResource(R.string.archive_delete_action), enabled = !model.busy) { ask = RestoreAsk.DELETE }
+            }
+        }
         NoticeBox(model)
     }
     if (askBioOff) {
@@ -157,6 +167,33 @@ internal fun SettingsScreen(model: AppModel, status: SecurityStatus) {
                 }) { Text(stringResource(R.string.settings_new_card_confirm)) }
             },
             dismissButton = { TextButton({ askNewCard = false }) { Text(stringResource(R.string.action_cancel)) } },
+        )
+    } else if (ask != null) {
+        val which = ask!!
+        val (title, body, go) = when (which) {
+            RestoreAsk.PRACTICE -> Triple(R.string.practice_action, R.string.practice_intro_body, R.string.restore_pick_file)
+            RestoreAsk.RESTORE -> Triple(R.string.restore_over_action, R.string.restore_over_intro_body, R.string.restore_pick_file)
+            RestoreAsk.REVERT -> Triple(R.string.archive_revert_action, R.string.archive_revert_body, R.string.archive_revert_confirm)
+            RestoreAsk.DELETE -> Triple(R.string.archive_delete_action, R.string.archive_delete_body, R.string.archive_delete_confirm)
+        }
+        AlertDialog(
+            onDismissRequest = { ask = null },
+            title = { Text(stringResource(title)) },
+            text = { Text(stringResource(body)) },
+            confirmButton = {
+                TextButton({
+                    ask = null
+                    when (which) {
+                        RestoreAsk.PRACTICE -> model.startRestore(RestoreMode.PRACTICE)
+                        RestoreAsk.RESTORE -> model.startRestore(RestoreMode.RESTORE)
+                        RestoreAsk.REVERT -> model.revertToArchive()
+                        RestoreAsk.DELETE -> model.deleteArchive()
+                    }
+                }) {
+                    Text(stringResource(go), color = if (which == RestoreAsk.DELETE) MaterialTheme.colorScheme.error else androidx.compose.ui.graphics.Color.Unspecified)
+                }
+            },
+            dismissButton = { TextButton({ ask = null }) { Text(stringResource(R.string.action_cancel)) } },
         )
     } else if (backupIntro) {
         AlertDialog(
@@ -196,3 +233,5 @@ internal fun CurrentPasswordScreen(model: AppModel, waitSeconds: Long, waitBox: 
         NoticeBox(model)
     }
 }
+
+private enum class RestoreAsk { PRACTICE, RESTORE, REVERT, DELETE }

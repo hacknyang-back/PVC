@@ -16,5 +16,5 @@ object KeystoreKeyring : DeviceKeyring {
 
     override fun delete(alias: String) = KeystoreDeviceKey.delete(alias)
 
-    override fun deleteOthers(vaultId: ByteArray, keep: String) = KeystoreDeviceKey.deleteOthers(vaultId, keep)
+    override fun aliases(vaultId: ByteArray): List<String> = KeystoreDeviceKey.aliasesFor(vaultId)
 }

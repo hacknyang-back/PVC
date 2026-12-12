@@ -21,6 +21,7 @@ import javax.crypto.Cipher
 import javax.crypto.Mac
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
@@ -32,6 +33,8 @@ import kotlin.test.assertTrue
 /** Software stand-in for the phone's key store. It proves the session's order of steps, not the hardware. */
 private class FakeKeyring : DeviceKeyring {
     val keys = LinkedHashMap<String, ByteArray>()
+    private val owners = HashMap<String, String>()
+    private fun hex(id: ByteArray) = id.joinToString("") { "%02x".format(it) }
     var failNextCreate = false
     private var counter = 0
 
@@ -47,12 +50,13 @@ private class FakeKeyring : DeviceKeyring {
         }
         val alias = "key-${counter++}"
         keys[alias] = ByteArray(32).also(SecureRandom()::nextBytes)
+        owners[alias] = hex(vaultId)
         return DeviceKeyring.NewKey(alias, binder(alias))
     }
 
-    override fun binders(vaultId: ByteArray): List<DeviceBinder> = keys.keys.map(::binder)
+    override fun binders(vaultId: ByteArray): List<DeviceBinder> = aliases(vaultId).map(::binder)
     override fun delete(alias: String) { keys.remove(alias) }
-    override fun deleteOthers(vaultId: ByteArray, keep: String) { keys.keys.retainAll(setOf(keep)) }
+    override fun aliases(vaultId: ByteArray): List<String> = keys.keys.filter { owners[it] == hex(vaultId) }
 }
 
 /** Stand-in for the fingerprint-unlocked Keystore cipher. */
@@ -504,7 +508,8 @@ class VaultSessionTest {
         assertTrue(data.items.first { it.id == trashed.id }.trashedAt != null)
         reopened.lock()
         assertIs<UnlockResult.Opened>(reopened.unlockWithRecoveryCode(code))
-        assertFailsWith<IllegalStateException> { reopened.restoreFromBackup(file, code, "60931847") }
+        // With a vault already here, a restore keeps it as the archive (see the archive tests below).
+        assertFalse(reopened.hasArchive)
     }
 
     @Test
@@ -603,5 +608,108 @@ class VaultSessionTest {
         val read = com.hacknyang.pvm.domain.VaultDataCodec.decode(v1)
         assertEquals(data.items, read.items)
         assertTrue(read.lastUsed.isEmpty())
+    }
+    // --- restore on a phone that already has a vault (spec 3.6, ADR-005) ---
+
+    private val password2 = "51839264"
+    private val password3 = "62947315"
+
+    @Test
+    fun `restoring over a vault keeps it, and reverting brings it back with its own password`() {
+        val (s, code) = onboarded()
+        val x = login("가짜은행", "Synthetic-1")
+        s.saveItem(x)
+        val backup = s.prepareBackup().file
+        val y = login("가짜상점", "Synthetic-2")
+        s.saveItem(y)
+        s.lock()
+
+        val r = session()
+        assertIs<Startup.Locked>(r.startup())
+        assertFalse(r.hasArchive)
+        r.restoreFromBackup(backup, code, password2)
+        assertTrue(r.hasArchive)
+        assertEquals(listOf(x.id), r.data().items.map { it.id })
+        r.lock()
+
+        // The restored vault opens with the new password only.
+        val a = session()
+        a.startup()
+        assertIs<UnlockResult.Wrong>(a.unlockWithPassword(password))
+        assertIs<UnlockResult.Opened>(a.unlockWithPassword(password2))
+        a.revertToArchive()
+        assertFalse(a.isUnlocked)
+
+        // The vault that came back opens with its old password and still holds both items.
+        val b = session()
+        b.startup()
+        assertIs<UnlockResult.Opened>(b.unlockWithPassword(password))
+        assertEquals(setOf(x.id, y.id), b.data().items.map { it.id }.toSet())
+        assertTrue(b.hasArchive)
+        // A key change here must not delete the key the archived (restored) vault needs.
+        assertEquals(PasswordChange.Changed, b.changePassword(password, password3))
+        b.revertToArchive()
+
+        val c = session()
+        c.startup()
+        assertIs<UnlockResult.Opened>(c.unlockWithPassword(password2))
+        assertEquals(listOf(x.id), c.data().items.map { it.id })
+    }
+
+    @Test
+    fun `a second restore does not delete the kept vault without a separate yes`() {
+        val (s, code) = onboarded()
+        s.saveItem(login("가짜은행", "Synthetic-1"))
+        val backup = s.prepareBackup().file
+        s.lock()
+        val r = session()
+        r.startup()
+        r.restoreFromBackup(backup, code, password2)
+        val archived = folder.root.resolve("vault.archive.pvmvault").readBytes()
+        r.lock()
+
+        val again = session()
+        again.startup()
+        assertFailsWith<ArchiveWouldBeLostException> { again.restoreFromBackup(backup, code, password3) }
+        assertContentEquals(archived, folder.root.resolve("vault.archive.pvmvault").readBytes())
+        assertFalse(again.isUnlocked)
+        again.restoreFromBackup(backup, code, password3, replaceArchive = true)
+        assertTrue(again.isUnlocked)
+        again.lock()
+        // The archive is now the vault that was replaced by the second restore.
+        again.startup()
+        assertIs<UnlockResult.Opened>(again.unlockWithPassword(password3))
+        again.revertToArchive()
+        val back = session()
+        back.startup()
+        assertIs<UnlockResult.Opened>(back.unlockWithPassword(password2))
+    }
+
+    @Test
+    fun `deleting the kept vault removes it and its keys`() {
+        val (s, code) = onboarded()
+        s.lock()
+        // A backup of a different vault: made in another folder.
+        val other = VaultSession(folder.newFolder(), keyring, small, small) { clock }
+        other.createVault(password3)
+        val card = other.newCard()
+        other.confirmCard(card, password3)
+        other.saveItem(login("다른금고", "Synthetic-9"))
+        val backup = other.prepareBackup().file
+        val otherId = other.vaultId
+        other.lock()
+
+        val r = session()
+        r.startup()
+        val keptId = assertIs<Startup.Locked>(r.startup()).vaultId
+        r.restoreFromBackup(backup, card, password2)
+        assertTrue(keyring.aliases(keptId).isNotEmpty())
+        val gone = r.deleteArchive()
+        assertContentEquals(keptId, gone)
+        assertFalse(r.hasArchive)
+        assertTrue(keyring.aliases(keptId).isEmpty())
+        assertTrue(keyring.aliases(otherId).isNotEmpty())
+        assertIs<UnlockResult.Opened>(session().also { it.startup() }.unlockWithPassword(password2))
+        assertTrue(code.isNotEmpty())
     }
 }

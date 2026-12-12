@@ -221,7 +221,7 @@ class VaultStoreTest {
 
     @Test
     fun crashAtEveryStepOfAKeyChange_leavesAVaultThatOpensWithOldOrNewPassword() {
-        for (step in SaveStep.entries) {
+        for (step in SaveStep.entries.filter { !it.name.startsWith("ARCHIVE_") }) {
             val dir = tmp.newFolder()
             val v1 = newVault("one")
             val v2 = VaultCrypto.save(v1.state, "two".toByteArray())
@@ -283,5 +283,78 @@ class VaultStoreTest {
         File(empty, "vault.new").writeBytes(ByteArray(100))
         assertFailsWith<NoUsableVaultException> { VaultStore(empty).startupCheck() }
         assertTrue(File(empty, "vault.new").exists())
+    }
+    // --- archive (restore over an existing vault, spec 3.6) ---
+
+    private val archiveSteps = listOf(
+        SaveStep.ARCHIVE_TEMP_PARTIALLY_WRITTEN,
+        SaveStep.ARCHIVE_TEMP_SYNCED,
+        SaveStep.TEMP_PARTIALLY_WRITTEN,
+        SaveStep.TEMP_SYNCED,
+        SaveStep.CURRENT_REPLACED,
+        SaveStep.PREVIOUS_REFRESH_PARTIALLY_WRITTEN,
+        SaveStep.PREVIOUS_REFRESHED,
+        SaveStep.ARCHIVE_REPLACED,
+    )
+
+    @Test
+    fun replaceKeepingArchive_keepsTheOldVaultByteForByte() {
+        val dir = tmp.newFolder()
+        val old = newVault("old")
+        VaultStore(dir).commit(old.fileBytes)
+        val store = VaultStore(dir)
+        val fresh = newVault("fresh")
+        store.replaceKeepingArchive(fresh.fileBytes) { pwOpen()(it) }
+        assertTrue(store.hasArchive())
+        assertContentEquals(old.fileBytes, store.archive.readBytes())
+        assertEquals("fresh", String(VaultStore(dir).open(pwOpen()).vault.body))
+        // The old vault is not left behind as the fallback of the new one.
+        assertContentEquals(fresh.fileBytes, store.previous.readBytes())
+        assertEquals(emptyList(), leftovers(dir))
+    }
+
+    @Test
+    fun crashAtEveryStepOfAnArchiveSwap_endsEitherBeforeOrAfterAndLosesNothing() {
+        for (step in archiveSteps) {
+            val dir = tmp.newFolder()
+            val earlier = newVault("earlier")
+            val old = newVault("old")
+            val fresh = newVault("fresh")
+            VaultStore(dir).apply {
+                commit(earlier.fileBytes)
+                replaceKeepingArchive(old.fileBytes) { }
+            }
+            assertFailsWith<Crash>("$step") { VaultStore(dir, crashAt(step)).replaceKeepingArchive(fresh.fileBytes) { } }
+
+            val store = VaultStore(dir)
+            store.startupCheck()
+            val body = String(store.open(pwOpen()).vault.body)
+            val replaced = step in listOf(SaveStep.CURRENT_REPLACED, SaveStep.PREVIOUS_REFRESH_PARTIALLY_WRITTEN, SaveStep.PREVIOUS_REFRESHED, SaveStep.ARCHIVE_REPLACED)
+            if (replaced) {
+                assertEquals("fresh", body, "$step")
+                assertContentEquals(old.fileBytes, store.archive.readBytes(), "$step")
+                assertContentEquals(fresh.fileBytes, store.previous.readBytes(), "$step")
+            } else {
+                assertEquals("old", body, "$step")
+                assertContentEquals(earlier.fileBytes, store.archive.readBytes(), "$step")
+            }
+            assertEquals(emptyList(), leftovers(dir), "temp files after crash at $step")
+        }
+    }
+
+    @Test
+    fun failedVerification_putsTheOldVaultBackAndKeepsTheOldArchive() {
+        val dir = tmp.newFolder()
+        val earlier = newVault("earlier")
+        val old = newVault("old")
+        VaultStore(dir).apply {
+            commit(earlier.fileBytes)
+            replaceKeepingArchive(old.fileBytes) { }
+        }
+        val store = VaultStore(dir)
+        assertFailsWith<KeyChangeVerificationException> { store.replaceKeepingArchive(newVault("fresh").fileBytes) { throw IllegalStateException() } }
+        assertEquals("old", String(VaultStore(dir).open(pwOpen()).vault.body))
+        assertContentEquals(earlier.fileBytes, store.archive.readBytes())
+        assertEquals(emptyList(), leftovers(dir))
     }
 }

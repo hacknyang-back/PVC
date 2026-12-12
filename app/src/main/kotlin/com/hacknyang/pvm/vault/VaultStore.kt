@@ -15,6 +15,9 @@ enum class SaveStep {
     CURRENT_REPLACED,
     PREVIOUS_REFRESH_PARTIALLY_WRITTEN,
     PREVIOUS_REFRESHED,
+    ARCHIVE_TEMP_PARTIALLY_WRITTEN,
+    ARCHIVE_TEMP_SYNCED,
+    ARCHIVE_REPLACED,
 }
 
 fun interface FaultHook {
@@ -47,6 +50,10 @@ class VaultStore(private val dir: File, private val hook: FaultHook = FaultHook.
     val previous = File(dir, "vault.prev.pvmvault")
     private val temp = File(dir, "vault.new")
     private val previousTemp = File(dir, "vault.prev.new")
+
+    /** The vault that a restore replaced, kept as it was (its own password and card open it). At most one. */
+    val archive = File(dir, "vault.archive.pvmvault")
+    private val archiveTemp = File(dir, "vault.archive.new")
 
     fun exists(): Boolean = current.exists() || previous.exists()
 
@@ -152,6 +159,7 @@ class VaultStore(private val dir: File, private val hook: FaultHook = FaultHook.
             atomicMove(temp, current)
             fellBack = true
         }
+        finishInterruptedArchiveSwap()
         // Temp files are removed only after a good file is confirmed.
         temp.delete()
         previousTemp.delete()
@@ -180,6 +188,64 @@ class VaultStore(private val dir: File, private val hook: FaultHook = FaultHook.
         }
         if (!fellBack) finishInterruptedKeyChange(parsed)
         return OpenedVault(vault, fellBack)
+    }
+
+    fun hasArchive(): Boolean = parseOrNull(archive) != null
+
+    /**
+     * Puts [fileBytes] in place as the current vault and keeps the vault that was current, byte for
+     * byte, as the archive. An archive that was there is replaced only at the very end, after the new
+     * file was opened again by [verify] (ADR-005). If [verify] fails, the old current file returns.
+     *
+     * Order: the old current file goes to its own temp file first. Whether the swap happened is then
+     * told at startup by comparing that temp file with the current file (see [finishInterruptedArchiveSwap]).
+     */
+    @Throws(KeyChangeVerificationException::class)
+    fun replaceKeepingArchive(fileBytes: ByteArray, verify: (ParsedVault) -> Unit) {
+        VaultFormat.parse(fileBytes)
+        val old = current.readBytes()
+        VaultFormat.parse(old) // only a readable vault is archived
+        writeSynced(archiveTemp, old, SaveStep.ARCHIVE_TEMP_PARTIALLY_WRITTEN)
+        hook.at(SaveStep.ARCHIVE_TEMP_SYNCED)
+        writeSynced(temp, fileBytes, SaveStep.TEMP_PARTIALLY_WRITTEN)
+        hook.at(SaveStep.TEMP_SYNCED)
+        atomicMove(temp, current)
+        hook.at(SaveStep.CURRENT_REPLACED)
+        try {
+            verify(VaultFormat.parse(current.readBytes()))
+        } catch (e: Exception) {
+            writeSynced(temp, old, SaveStep.TEMP_PARTIALLY_WRITTEN)
+            atomicMove(temp, current)
+            archiveTemp.delete()
+            throw KeyChangeVerificationException(e)
+        }
+        // The previous good file of the old vault must not stay behind as a fallback of the new one.
+        writePrevious(fileBytes, SaveStep.PREVIOUS_REFRESH_PARTIALLY_WRITTEN, SaveStep.PREVIOUS_REFRESHED)
+        atomicMove(archiveTemp, archive)
+        hook.at(SaveStep.ARCHIVE_REPLACED)
+    }
+
+    /** Removes the archive. Only on the owner's separate confirmation (spec 3.6). */
+    fun deleteArchive() {
+        archive.delete()
+        archiveTemp.delete()
+    }
+
+    /**
+     * A swap of [replaceKeepingArchive] stopped by a crash. A temp archive that is unreadable or equal
+     * to the current file means the current file was not replaced yet: nothing happened. Otherwise
+     * the current file was replaced and the swap is finished.
+     */
+    private fun finishInterruptedArchiveSwap() {
+        if (!archiveTemp.exists()) return
+        val pending = parseOrNull(archiveTemp)
+        val now = current.readBytes()
+        if (pending == null || archiveTemp.readBytes().contentEquals(now)) {
+            archiveTemp.delete()
+            return
+        }
+        writePrevious(now, SaveStep.PREVIOUS_REFRESH_PARTIALLY_WRITTEN, SaveStep.PREVIOUS_REFRESHED)
+        atomicMove(archiveTemp, archive)
     }
 
     /**

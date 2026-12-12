@@ -47,9 +47,12 @@ interface DeviceKeyring {
 
     fun delete(alias: String)
 
-    /** Only after the new file was written and opened again. */
-    fun deleteOthers(vaultId: ByteArray, keep: String)
+    /** Names of every key this phone holds for the vault id. */
+    fun aliases(vaultId: ByteArray): List<String>
 }
+
+/** Restoring now would delete the vault kept from an earlier restore; the owner must confirm that first (ADR-005). */
+class ArchiveWouldBeLostException : Exception("an archived vault would be deleted")
 
 /** Wrong vault-password entries since the vault was last opened. Shown once after unlocking. */
 data class FailureReport(val count: Int, val timesMs: List<Long>)
@@ -119,6 +122,8 @@ class VaultSession(
     private val store = VaultStore(dir)
     private val lockStore = LockStateStore(dir)
     private val pendingBackups = File(dir, "backup.pending")
+    /** Names (not secrets) of the device keys the archived vault may need. Losing it only means the archive needs its card. */
+    private val archiveKeysFile = File(dir, "vault.archive.keys")
     private var unlocked: UnlockedVault? = null
     private var pendingCard: String? = null
 
@@ -391,9 +396,9 @@ class VaultSession(
      * new password is bound to a new device key at once: typing the card just now is the card check
      * (ADR-016).
      */
-    @Throws(BackupFormatException::class)
-    fun restoreFromBackup(file: ByteArray, canonicalCode: String, newPassword: String) {
-        check(!store.exists()) { "a vault already exists" }
+    @Throws(BackupFormatException::class, ArchiveWouldBeLostException::class)
+    fun restoreFromBackup(file: ByteArray, canonicalCode: String, newPassword: String, replaceArchive: Boolean = false) {
+        if (store.exists()) return restoreOverExisting(file, canonicalCode, newPassword, replaceArchive)
         check(VaultPasswordPolicy.check(newPassword, digitsOnly = false) == null) { "password not allowed" }
         val backup = KdbxBackup.read(file, canonicalCode)
         val vaultId = backup.vaultId?.let(::parseVaultId) ?: ByteArray(VaultFormat.VAULT_ID_LENGTH).also(SecureRandom()::nextBytes)
@@ -417,12 +422,115 @@ class VaultSession(
                 keyring.delete(key.alias)
                 throw e
             }
-            keyring.deleteOthers(vaultId, keep = key.alias)
+            dropOldKeys(vaultId, keep = key.alias)
             lockStore.save(LockState.EMPTY)
             unlocked = sealed.state
         } finally {
             secret.fill(0)
         }
+    }
+
+    /** True when a vault replaced by a restore is kept and can be brought back. Works while locked. */
+    val hasArchive: Boolean get() = store.hasArchive()
+
+    /**
+     * Restore on a phone that already has a vault (spec 3.6). The vault that is there is not
+     * overwritten: it is kept as it is, as the archive, and opens again with its own password and
+     * card after [revertToArchive]. An archive that is already there is replaced only when
+     * [replaceArchive] says the owner confirmed it, and only after the new vault opened again.
+     */
+    private fun restoreOverExisting(file: ByteArray, canonicalCode: String, newPassword: String, replaceArchive: Boolean) {
+        check(VaultPasswordPolicy.check(newPassword, digitsOnly = false) == null) { "password not allowed" }
+        store.startupCheck()
+        if (store.hasArchive() && !replaceArchive) throw ArchiveWouldBeLostException()
+        val backup = KdbxBackup.read(file, canonicalCode)
+        val oldId = VaultFormat.parse(store.current.readBytes()).header.vaultId
+        val vaultId = backup.vaultId?.let(::parseVaultId) ?: ByteArray(VaultFormat.VAULT_ID_LENGTH).also(SecureRandom()::nextBytes)
+        val data = VaultData(
+            dataRevision = maxOf(backup.dataRevision ?: 1, 1),
+            recoveryCode = canonicalCode,
+            recoveryCodeConfirmed = true,
+            items = backup.items,
+        )
+        val keptBefore = archiveKeys()
+        val oldKeys = keyring.aliases(oldId)
+        // While swapping, every key either vault may need is kept.
+        writeArchiveKeys(keptBefore + oldKeys)
+        val secret = VaultPasswordPolicy.toKdfInput(newPassword)
+        try {
+            val key = keyring.create(vaultId)
+            val sealed = try {
+                val created = VaultCrypto.create(
+                    secret, RecoveryCode.toKdfInput(canonicalCode), VaultDataCodec.encode(data), pwParams, rkParams,
+                    vaultId = vaultId, binder = key.binder,
+                )
+                store.replaceKeepingArchive(created.fileBytes) { VaultCrypto.openWithSecret(it, SlotType.PW, secret, key.binder).wipe() }
+                created
+            } catch (e: Exception) {
+                keyring.delete(key.alias)
+                writeArchiveKeys(keptBefore)
+                throw e
+            }
+            writeArchiveKeys(oldKeys)
+            dropOldKeys(vaultId, keep = key.alias)
+            lockStore.save(LockState.EMPTY)
+            lock()
+            unlocked = sealed.state
+        } finally {
+            secret.fill(0)
+        }
+    }
+
+    /**
+     * Swaps the open vault and the archive: the archive becomes the vault of this phone again and
+     * the open vault becomes the archive. Then everything is locked; the vault that came back opens
+     * with its own password or card.
+     */
+    fun revertToArchive() {
+        val curId = vaultId
+        check(store.hasArchive()) { "no archived vault" }
+        val archived = store.archive.readBytes()
+        val archiveKeys = archiveKeys()
+        val currentKeys = keyring.aliases(curId).filter { it !in archiveKeys }
+        writeArchiveKeys(archiveKeys + currentKeys)
+        store.replaceKeepingArchive(archived) { }
+        writeArchiveKeys(currentKeys)
+        lock()
+    }
+
+    /**
+     * Deletes the archived vault, on the owner's separate confirmation. Returns its vault id when it
+     * differs from the open vault's, so that the caller can remove its fingerprint key as well.
+     * Its device keys go too when the ids differ; with the same id they are left for the next key
+     * change, since which key belongs to which file cannot be told without the passwords.
+     */
+    fun deleteArchive(): ByteArray? {
+        val curId = vaultId
+        val archivedId = try { VaultFormat.parse(store.archive.readBytes()).header.vaultId } catch (e: Exception) { null }
+        store.deleteArchive()
+        archiveKeysFile.delete()
+        if (archivedId == null || archivedId.contentEquals(curId)) return null
+        keyring.aliases(archivedId).forEach(keyring::delete)
+        return archivedId
+    }
+
+    private fun archiveKeys(): Set<String> =
+        if (!archiveKeysFile.exists()) emptySet()
+        else try { archiveKeysFile.readLines(Charsets.UTF_8).filter { it.isNotBlank() }.toSet() } catch (e: IOException) { emptySet() }
+
+    private fun writeArchiveKeys(aliases: Collection<String>) {
+        val tmp = File(archiveKeysFile.path + ".new")
+        tmp.writeText(aliases.joinToString("\n"), Charsets.UTF_8)
+        java.nio.file.Files.move(tmp.toPath(), archiveKeysFile.toPath(), java.nio.file.StandardCopyOption.ATOMIC_MOVE, java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+    }
+
+    /**
+     * Removes the vault's other keys, but never one the archived vault may need. Only after the new
+     * file was written and opened again.
+     */
+    private fun dropOldKeys(vaultId: ByteArray, keep: String) {
+        val spared = archiveKeys()
+        keyring.aliases(vaultId).filter { it != keep && it !in spared }.forEach(keyring::delete)
     }
 
     private fun parseVaultId(hex: String): ByteArray? {
@@ -505,7 +613,7 @@ class VaultSession(
                 keyring.delete(key.alias)
                 throw e
             }
-            keyring.deleteOthers(vaultId, keep = key.alias)
+            dropOldKeys(vaultId, keep = key.alias)
             adopt(sealed)
             return CardResult.Confirmed(bioDropped = hadBio)
         } finally {
@@ -541,7 +649,7 @@ class VaultSession(
                 keyring.delete(key.alias)
                 throw e
             }
-            keyring.deleteOthers(vaultId, keep = key.alias)
+            dropOldKeys(vaultId, keep = key.alias)
             adopt(sealed)
             mustSetPassword = false
         } finally {
@@ -590,7 +698,7 @@ class VaultSession(
                 keyring.delete(key.alias)
                 throw e
             }
-            keyring.deleteOthers(vaultId, keep = key.alias)
+            dropOldKeys(vaultId, keep = key.alias)
             adopt(sealed)
             return PasswordChange.Changed
         } finally {

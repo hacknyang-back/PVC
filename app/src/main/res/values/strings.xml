@@ -297,4 +297,25 @@
     <string name="home_sort_recent">↕ 최근 쓴 순 (누르면 가나다순)</string>
     <string name="home_sort_name">↕ 가나다순 (누르면 최근 쓴 순)</string>
     <string name="home_settings_short">설정</string>
+    <string name="settings_restore">복구 연습과 되돌리기</string>
+    <string name="practice_action">복구 연습하기</string>
+    <string name="practice_intro_body">백업 파일과 복구 카드로 금고가 정말 되살아나는지 미리 확인해요. 금고는 하나도 바뀌지 않아요.\n\n파일을 고르는 동안 금고가 잠겨요. 연습이 끝나면 다시 열어 주세요.</string>
+    <string name="practice_code_title">복구 연습: 복구 카드의 숫자를 입력해 주세요</string>
+    <string name="practice_done_title">복구 연습 성공</string>
+    <string name="practice_done_body">이 백업 파일과 복구 카드로 금고를 되살릴 수 있어요. 금고는 바뀌지 않았고, 열어 본 내용도 지웠어요.</string>
+    <string name="practice_done_after">확인을 누르면 잠금 화면으로 돌아가요.</string>
+    <string name="restore_pick_file">파일 고르기</string>
+    <string name="restore_over_action">백업 파일로 되돌리기</string>
+    <string name="restore_over_intro_body">백업 파일과 그 백업의 복구 카드가 필요해요.\n\n지금 금고는 지우지 않고 \"이전 금고\"로 보관해요. 마음이 바뀌면 여기 설정에서 다시 되돌릴 수 있어요.\n\n파일을 고르는 동안 금고가 잠겨요.</string>
+    <string name="restore_over_keeps">지금 이 폰의 금고는 지우지 않고 \"이전 금고\"로 보관해요. 나중에 설정에서 되돌릴 수 있고, 그때는 지금 금고의 비밀번호로 열어요.</string>
+    <string name="restore_archive_goes_title">보관 중인 이전 금고가 지워져요</string>
+    <string name="restore_archive_goes_body">이전에 되돌리면서 보관해 둔 금고가 하나 있어요. 보관은 하나만 할 수 있어서, 계속하면 그 금고는 지워지고 다시 살릴 수 없어요.\n\n지금 금고는 새로 보관돼요.</string>
+    <string name="restore_archive_goes_confirm">지우고 계속하기</string>
+    <string name="archive_kept_line">보관 중인 이전 금고가 하나 있어요.</string>
+    <string name="archive_revert_action">이전 금고로 되돌리기</string>
+    <string name="archive_revert_body">지금 금고와 보관 중인 이전 금고를 맞바꿔요. 지금 금고는 지워지지 않고 보관돼요.\n\n바꾼 뒤에는 금고가 잠기고, 이전 금고의 비밀번호(또는 그 금고의 복구 카드)로 열어요.</string>
+    <string name="archive_revert_confirm">맞바꾸기</string>
+    <string name="archive_delete_action">보관 중인 이전 금고 지우기</string>
+    <string name="archive_delete_body">지우면 그 금고는 다시 살릴 수 없어요. 지금 금고는 그대로예요.</string>
+    <string name="archive_delete_confirm">지우기</string>
 </resources>

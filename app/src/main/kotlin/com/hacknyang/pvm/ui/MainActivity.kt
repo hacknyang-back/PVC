@@ -128,7 +128,9 @@ class MainActivity : FragmentActivity() {
         super.onActivityResult(requestCode, resultCode, data)
         // Only the address of the chosen place is taken from the result. Nothing else in it is read.
         if (requestCode == REQUEST_SAVE_BACKUP) model.backupDestination(if (resultCode == RESULT_OK) data?.data else null)
-        if (requestCode == REQUEST_OPEN_BACKUP && resultCode == RESULT_OK) model.restoreSource(data?.data)
+        if (requestCode == REQUEST_OPEN_BACKUP) {
+            if (resultCode == RESULT_OK) model.restoreSource(data?.data) else model.pickerClosed()
+        }
     }
 
     override fun onDestroy() {

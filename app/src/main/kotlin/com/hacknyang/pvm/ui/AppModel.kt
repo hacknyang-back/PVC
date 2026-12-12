@@ -78,7 +78,10 @@ const val PRINTED_CHECK_GROUPS = 3
  * What the protection page shows (spec 2.7 security status). [keyLevel] null: not tied to this
  * phone. [internet] null: the permission list could not be read.
  */
-class SecurityStatus(val home: HomeSummary, val keyLevel: KeystoreDeviceKey.Level?, val internet: Boolean?)
+class SecurityStatus(val home: HomeSummary, val keyLevel: KeystoreDeviceKey.Level?, val internet: Boolean?, val hasArchive: Boolean)
+
+/** What a picked backup file is for: a real restore, or practice that changes nothing (spec 3.6). */
+enum class RestoreMode { RESTORE, PRACTICE }
 
 class HomeSummary(
     /** Items outside the trash: favourites first, then by title. */
@@ -157,10 +160,15 @@ sealed interface Screen {
     class Trash(val items: List<VaultItem>) : Screen
 
     /** A backup file was picked; the card that opens it is typed here. */
-    class RestoreCode(val fileName: String) : Screen {
+    class RestoreCode(val fileName: String, val mode: RestoreMode) : Screen {
         val input = CodeInput()
     }
-    class RestorePreview(val summary: RestoreSummary) : Screen
+
+    /** [overExisting]: this phone has a vault, which will be kept as the archive. [archiveGoes]: an archive is already kept and would be deleted. */
+    class RestorePreview(val summary: RestoreSummary, val overExisting: Boolean, val archiveGoes: Boolean) : Screen
+
+    /** Recovery practice opened the backup in memory. Nothing was changed. */
+    class PracticeResult(val summary: RestoreSummary) : Screen
 }
 
 /** Asks the fingerprint sensor to unlock [cipher]. Provided by the activity while it is alive. */
@@ -321,7 +329,8 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         holdingForPrint = false
         inOnboarding = false
         onboardingPassword = null
-        bioAutoPromptDone = byOwner
+        // The file picker of a restore or practice must not come back to a fingerprint prompt.
+        bioAutoPromptDone = byOwner || pickerTicket != null
         screen = Screen.Loading
         worker.execute { session.lock() }
         start()
@@ -534,7 +543,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
             PasswordPurpose.RESTORE -> {
                 val job = restoreJob ?: throw IllegalStateException("no backup chosen")
                 val code = job.code ?: throw IllegalStateException("no card typed")
-                session.restoreFromBackup(job.file, code, password)
+                session.restoreFromBackup(job.file, code, password, job.replaceArchive)
                 restoreJob = null
                 inOnboarding = true
                 show(nextAfterCard(bioDropped = false))
@@ -685,7 +694,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         } catch (e: Exception) {
             null
         }
-        return Screen.Settings(SecurityStatus(summary, level, internet))
+        return Screen.Settings(SecurityStatus(summary, level, internet, session.hasArchive))
     }
 
     fun openChangePassword() {
@@ -808,9 +817,26 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         main.postDelayed(clearClipboard, CLIP_CLEAR_MS)
     }
 
-    // --- restore from a backup (no vault on this phone yet) ---
+    // --- restore from a backup, and recovery practice ---
 
-    private class RestoreJob(val file: ByteArray, val fileName: String, var code: String? = null)
+    /**
+     * [overExisting]: started from the settings of an open vault; the file picker locked the vault.
+     * [replaceArchive]: the owner confirmed that the vault kept from an earlier restore may go.
+     */
+    private class RestoreJob(
+        val file: ByteArray,
+        val fileName: String,
+        val mode: RestoreMode,
+        val overExisting: Boolean,
+        var code: String? = null,
+        var replaceArchive: Boolean = false,
+    )
+
+    /**
+     * Set when the owner, with the vault open, asks to pick a backup file. Opening the picker locks
+     * the vault (ADR-019); this lets the one answer of that picker through. Used once.
+     */
+    @Volatile private var pickerTicket: RestoreMode? = null
 
     /** The picked file and, once typed, the card's code. Dropped on lock and when the restore ends. */
     @Volatile private var restoreJob: RestoreJob? = null
@@ -818,16 +844,31 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     /** Opens the system's file picker. Set by the activity. */
     var openBackupFrom: (() -> Boolean)? = null
 
-    fun startRestore() {
+    fun startRestore(mode: RestoreMode = RestoreMode.RESTORE) {
         notice = null
+        // Only from an open vault (its settings); the welcome page needs no ticket.
+        pickerTicket = if (screen is Screen.Settings) mode else null
         if (openBackupFrom?.invoke() != true) {
+            pickerTicket = null
             notice = Notice.RESTORE_READ
         }
     }
 
+    /** The picker closed without a file. */
+    fun pickerClosed() {
+        pickerTicket = null
+    }
+
     /** The picked file is read into memory with a size limit. Nothing is parsed until the card is typed. */
     fun restoreSource(uri: Uri?) {
-        if (uri == null || screen !is Screen.Welcome) return
+        val ticket = pickerTicket
+        pickerTicket = null
+        if (uri == null) return
+        val (mode, overExisting) = when {
+            ticket != null -> ticket to true
+            screen is Screen.Welcome -> RestoreMode.RESTORE to false
+            else -> return
+        }
         work {
             val resolver = getApplication<Application>().contentResolver
             val limit = KdbxBackup.MAX_FILE_SIZE + 1
@@ -856,8 +897,8 @@ class AppModel(app: Application) : AndroidViewModel(app) {
                 bytes == null || bytes.isEmpty() -> fail(Notice.RESTORE_READ)
                 bytes.size > KdbxBackup.MAX_FILE_SIZE -> fail(Notice.RESTORE_TOO_LARGE)
                 else -> {
-                    restoreJob = RestoreJob(bytes, name)
-                    show(Screen.RestoreCode(name))
+                    restoreJob = RestoreJob(bytes, name, mode, overExisting)
+                    show(Screen.RestoreCode(name, mode))
                 }
             }
         }
@@ -871,15 +912,18 @@ class AppModel(app: Application) : AndroidViewModel(app) {
             is RecoveryCode.ParseResult.Valid -> work {
                 try {
                     val preview = session.previewBackup(job.file, parsed.canonical)
-                    job.code = parsed.canonical
-                    show(
-                        Screen.RestorePreview(
-                            RestoreSummary(
-                                job.fileName, preview.createdAt?.toEpochMilli(), preview.dataRevision,
-                                preview.activeCount, preview.trashedCount, preview.unsupported,
-                            ),
-                        ),
+                    val summary = RestoreSummary(
+                        job.fileName, preview.createdAt?.toEpochMilli(), preview.dataRevision,
+                        preview.activeCount, preview.trashedCount, preview.unsupported,
                     )
+                    if (job.mode == RestoreMode.PRACTICE) {
+                        // Practice ends here: the opened copy is dropped and nothing is kept.
+                        restoreJob = null
+                        show(Screen.PracticeResult(summary))
+                    } else {
+                        job.code = parsed.canonical
+                        show(Screen.RestorePreview(summary, job.overExisting, job.overExisting && session.hasArchive))
+                    }
                 } catch (e: BackupFormatException) {
                     fail(
                         when (e.reason) {
@@ -893,14 +937,39 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun restoreApproved() {
-        if (restoreJob?.code != null) screen = Screen.NewPassword(PasswordPurpose.RESTORE)
+    /** [replaceArchive]: given only after the separate "the kept vault will be deleted" question (ADR-005). */
+    fun restoreApproved(replaceArchive: Boolean = false) {
+        val job = restoreJob ?: return
+        if (job.code == null) return
+        job.replaceArchive = replaceArchive
+        screen = Screen.NewPassword(PasswordPurpose.RESTORE)
     }
 
     fun cancelRestore() {
         restoreJob = null
         notice = null
-        screen = Screen.Welcome
+        // Back to wherever this phone stands: the welcome page, or the lock screen of its vault.
+        start()
+    }
+
+    /** Back to the lock screen after practice: the vault was locked by the file picker. */
+    fun practiceDone() {
+        notice = null
+        start()
+    }
+
+    /** Swaps the open vault and the archive, then locks: the vault that came back opens with its own password. */
+    fun revertToArchive() = work {
+        session.revertToArchive()
+        val ui: () -> Unit = { lock(byOwner = true) }
+        ui
+    }
+
+    /** Deletes the archive after the owner's separate yes, with its fingerprint key when it had its own. */
+    fun deleteArchive() = work {
+        val goneId = session.deleteArchive()
+        if (goneId != null) KeystoreBioKey.delete(KeystoreBioKey.aliasFor(goneId))
+        show(settings())
     }
 
     // --- backup ---
