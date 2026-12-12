@@ -45,3 +45,27 @@
 3. Kotpass의 XML 파싱은 보안 설정 없이 플랫폼 파서를 쓴다. DOCTYPE과 ENTITY를 사전에 거부하도록 보완했다(ADR-013).
 4. KeePass의 History는 비밀번호가 같은 이전 버전도 담는다. 가져올 때 비밀번호가 실제로 바뀐 것만 남기도록 했다(`KDBX_MAPPING.md`).
 5. 잠금 해제 전에는 손상을 알 수 없다는 명세의 빈틈. 꼬리표 SHA-256으로 보완했다(ADR-014).
+
+## 보안 보강 반영: PC에서 가능한 부분 (2026-12-12)
+
+- 기준: 지시서 v2.3, ADR-016~019
+- 명령: `gradlew :app:testDebugUnitTest`, `gradlew :app:assembleDebug :app:assembleRelease`
+- 결과: 단위 테스트 100개 실행, 실패 0, 건너뜀 0 (이전 74개에 `DeviceBindingTest` 15개와 `AttemptThrottleTest` 11개 추가)
+- 데이터: 합성 데이터만 사용
+- 주의: 아래 PASS는 모두 소프트웨어 대역 키를 쓴 JVM 결과다. 실제 보안 칩이 키를 어떻게 지키는지는 이 결과로 말할 수 없다.
+
+| 조건 | 범위 | 상태 | 근거와 제한 |
+|---|---|---|---|
+| (d2) | 결합된 pw 슬롯은 비밀번호와 기기 키가 모두 있어야 열림 | PASS (JVM, 대역 키) | `DeviceBindingTest`: 기기 키 없음, 다른 기기의 키, 틀린 비밀번호를 각각 거부. 파일과 비밀번호만으로 계산한 KEK로는 슬롯이 풀리지 않음 |
+| (d2) | 기기 키가 사라져도 복구 카드로 열리고 새 키로 다시 결합됨 | PASS (JVM, 대역 키) | `DeviceBindingTest` |
+| (d2) | 결합을 켜면 DEK가 바뀌고 결합 전 슬롯으로는 새 내용을 못 엶 | PASS (JVM, 대역 키) | `DeviceBindingTest` |
+| (d2) | 키 변경이 끊겨 기기 키가 둘 남은 경우에도 열림 | PASS (JVM, 대역 키) | `DeviceBindingTest` |
+| (d2) | 실제 Keystore HMAC 키 생성, StrongBox 우선과 TEE 폴백, 보안 수준 표시, 키 삭제 뒤 복구, HMAC 소요 시간 | BLOCKED | 실기기 필요. 기술 검증 화면 13~15번으로 S24+와 S10에서 확인 |
+| (d2) | 재부팅, 앱 업데이트, 잠금 화면 변경, 지문 추가 뒤에도 기기 키가 유지되는지 | BLOCKED | 실기기 필요. 유지되지 않는 경우가 하나라도 있으면 설계를 다시 본다 |
+| (l) | 틀린 입력 대기 시간표, 시계 되돌림, 시도 중 강제 종료, 기록 손상 | PASS (JVM) | `AttemptThrottleTest` 11개 |
+| (l) | 실기기에서 재부팅과 강제 종료를 섞은 대기 확인 | BLOCKED | 실기기 필요. 기술 검증 화면 16번 |
+| (m) | 모르는 포맷 버전, suite, kdf 식별자 거부 | PASS (JVM) | `DeviceBindingTest` |
+| (m) | 파일의 kdf 식별자를 고쳐 결합을 벗기는 시도 거부 | PASS (JVM) | `DeviceBindingTest`: 비밀번호로도 복구 암호로도 열리지 않음 |
+| (m) | 옛 형식을 새 형식으로 옮기는 절차 | N/A | 아직 포맷이 하나뿐이다. 두 번째 형식을 만들 때 검증 항목으로 추가한다 |
+| LEAK | 다른 앱을 거친 유출 경로 점검(공유 Intent, 열린 컴포넌트, 파일 제공자, 딥링크, PendingIntent, 클립보드, 알림, 최근 앱 화면, 자동 완성, 접근성) | NOT TESTED | 릴리스의 외부에 열린 컴포넌트가 런처 하나인 것만 (j)에서 확인. 나머지는 화면 구현 뒤 실기기에서 |
+| UI-SEC | 보안 상태 화면, 캡처 차단, 클립보드 지우기 시도, 백그라운드 즉시 잠금, 실패 기록 표시 | NOT TESTED | 화면 구현 전 |

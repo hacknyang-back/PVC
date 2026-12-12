@@ -28,13 +28,26 @@ class Slot(
     val params: Argon2Params?,
     nonce: ByteArray,
     wrappedDek: ByteArray,
+    /** pw slot only: the KEK also depends on a key held by this device's secure hardware (ADR-016). */
+    val deviceBound: Boolean = false,
 ) {
+    init {
+        require(!deviceBound || type == SlotType.PW) { "only the pw slot can be device bound" }
+    }
+
+    val kdfId: Int
+        get() = when {
+            params == null -> VaultFormat.KDF_NONE
+            deviceBound -> VaultFormat.KDF_ARGON2ID_DEVICE
+            else -> VaultFormat.KDF_ARGON2ID
+        }
+
     val salt: ByteArray = salt.copyOf()
     val nonce: ByteArray = nonce.copyOf()
     val wrappedDek: ByteArray = wrappedDek.copyOf()
 
     fun sameBytes(other: Slot): Boolean =
-        type == other.type && params == other.params && salt.contentEquals(other.salt) &&
+        type == other.type && params == other.params && deviceBound == other.deviceBound && salt.contentEquals(other.salt) &&
             nonce.contentEquals(other.nonce) && wrappedDek.contentEquals(other.wrappedDek)
 }
 
@@ -43,6 +56,8 @@ class VaultHeader(
     vaultId: ByteArray,
     val fileRevision: Long,
     val slots: List<Slot>,
+    /** Identifies every algorithm that is not chosen per slot (ADR-018). */
+    val cipherSuite: Int = VaultFormat.SUITE_AES256GCM_HKDFSHA256,
 ) {
     val vaultId: ByteArray = vaultId.copyOf()
 
@@ -52,12 +67,13 @@ class VaultHeader(
     fun encode(): ByteArray {
         val fields = ByteArrayOutputStream()
         DataOutputStream(fields).apply {
+            writeByte(cipherSuite)
             write(vaultId)
             writeLong(fileRevision)
             writeByte(slots.size)
             for (slot in slots) {
                 writeByte(slot.type.code)
-                writeByte(if (slot.params != null) VaultFormat.KDF_ARGON2ID else VaultFormat.KDF_NONE)
+                writeByte(slot.kdfId)
                 writeByte(slot.salt.size)
                 write(slot.salt)
                 writeInt(slot.params?.memoryKiB ?: 0)
@@ -95,6 +111,15 @@ object VaultFormat {
     const val CHECKSUM_LENGTH = 32
     const val KDF_NONE = 0
     const val KDF_ARGON2ID = 1
+
+    /** Argon2id, then mixed with an HMAC from a non-exportable device key. pw slot only. */
+    const val KDF_ARGON2ID_DEVICE = 2
+
+    /**
+     * Suite 1: AES-256-GCM for the body and for slot wrapping, HKDF-SHA256 for key separation,
+     * SHA-256 trailer. Any other value is refused; there is no fallback to a weaker suite.
+     */
+    const val SUITE_AES256GCM_HKDFSHA256 = 1
 
     // Parser limits (ARCHITECTURE.md section 4).
     const val MAX_FILE_SIZE = 64 * 1024 * 1024
@@ -142,6 +167,8 @@ object VaultFormat {
             val headerLength = buf.int
             if (headerLength < PREFIX_LENGTH || headerLength > contentLength) throw VaultFormatException("bad header length")
 
+            val cipherSuite = buf.get().toInt() and 0xFF
+            if (cipherSuite != SUITE_AES256GCM_HKDFSHA256) throw VaultFormatException("unsupported cipher suite")
             val vaultId = ByteArray(VAULT_ID_LENGTH).also(buf::get)
             val fileRevision = buf.long
             if (fileRevision < 0) throw VaultFormatException("bad revision")
@@ -155,7 +182,12 @@ object VaultFormat {
                 val kdf = buf.get().toInt() and 0xFF
                 val saltLength = buf.get().toInt() and 0xFF
                 val expectsKdf = type != SlotType.BIO
-                if (expectsKdf && (kdf != KDF_ARGON2ID || saltLength != SALT_LENGTH)) throw VaultFormatException("bad KDF slot")
+                val kdfAllowed = when (type) {
+                    SlotType.PW -> kdf == KDF_ARGON2ID || kdf == KDF_ARGON2ID_DEVICE
+                    SlotType.RK -> kdf == KDF_ARGON2ID
+                    SlotType.BIO -> kdf == KDF_NONE
+                }
+                if (expectsKdf && (!kdfAllowed || saltLength != SALT_LENGTH)) throw VaultFormatException("bad KDF slot")
                 if (!expectsKdf && (kdf != KDF_NONE || saltLength != 0)) throw VaultFormatException("bad bio slot")
                 val salt = ByteArray(saltLength).also(buf::get)
                 val memory = buf.int
@@ -169,7 +201,7 @@ object VaultFormat {
                 }
                 val nonce = ByteArray(Aead.NONCE_LENGTH).also(buf::get)
                 val wrapped = ByteArray(WRAPPED_DEK_LENGTH).also(buf::get)
-                slots += Slot(type, salt, params, nonce, wrapped)
+                slots += Slot(type, salt, params, nonce, wrapped, deviceBound = kdf == KDF_ARGON2ID_DEVICE)
             }
             if (buf.position() != headerLength) throw VaultFormatException("header length mismatch")
 
@@ -179,7 +211,7 @@ object VaultFormat {
             val body = ByteArray(bodyLength).also(buf::get)
 
             return ParsedVault(
-                header = VaultHeader(version, vaultId, fileRevision, slots),
+                header = VaultHeader(version, vaultId, fileRevision, slots, cipherSuite),
                 headerBytes = bytes.copyOfRange(0, headerLength),
                 bodyNonce = bodyNonce,
                 bodyCiphertext = body,

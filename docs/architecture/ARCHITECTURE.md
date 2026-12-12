@@ -1,6 +1,6 @@
 # 구조, 암호, 금고 파일 명세
 
-기준: 마스터 개발 지시서 v2.2의 2.2, 2.3, 3.5와 `DECISIONS.md`의 ADR-001~008.
+기준: 마스터 개발 지시서 v2.3의 2.2, 2.3, 3.5와 `DECISIONS.md`의 ADR-001~008, ADR-014~019.
 상태: 4.1 검증용 초안. 검증 결과에 따라 바뀌면 이 문서와 포맷 버전을 함께 고친다.
 
 ## 1. 패키지 경계
@@ -25,8 +25,12 @@
 - KEK: `HKDF-SHA256(ikm = Argon2id 출력 32바이트, salt = 금고 ID, info = 용도 라벨)`의 32바이트.
 - 슬롯 래핑: AES-256-GCM, 96비트 무작위 nonce, `AAD = "pvm/v1/slot" || 금고 ID || 포맷 버전 || 슬롯 종류`.
 - 본문: AES-256-GCM, 저장할 때마다 새 96비트 무작위 nonce, `AAD = 헤더 전체 바이트`.
-- pw 슬롯은 Keystore에 의존하지 않는다.
+- pw 슬롯은 복구 카드 확인 뒤 기기 키에 결합한다(ADR-016). 결합된 슬롯의 KEK는
+  `HKDF(ikm = Argon2id 출력 || HMAC-SHA256_기기키("pvm/v1/device" || Argon2id 출력), salt = 금고 ID, info = "pvm/v1/kek/pw+device")`다.
+  기기 키는 Android Keystore의 내보낼 수 없는 HMAC 키이며 StrongBox 우선, 없으면 TEE다. 결합 전(금고 생성 직후)의 pw 슬롯은 위 그림대로다.
+- rk 슬롯은 기기 키에 결합하지 않는다. 기기 키가 사라졌을 때의 유일한 길이기 때문이다.
 - rk 슬롯의 KDF 입력은 카드의 정규 문자열이다(ADR-007).
+- 알고리즘 식별자와 교체 규칙은 ADR-018을 따른다.
 
 ## 3. 금고 파일 형식 (포맷 버전 1)
 모든 정수는 빅 엔디언이다.
@@ -36,12 +40,13 @@
   magic            8바이트  "PVMVAULT"
   formatVersion    u16
   headerLength     u32      magic부터 헤더 끝까지의 바이트 수
+  cipherSuite      u8       1 = AES-256-GCM, HKDF-SHA256, SHA-256 꼬리표. 다른 값은 거부 (ADR-018)
   vaultId          16바이트 무작위
   fileRevision     u64      커밋마다 1 증가 (ADR-003)
   slotCount        u8       1..3, 종류별 최대 1개
   slots[slotCount]
     type           u8       1=pw, 2=rk, 3=bio
-    kdf            u8       1=Argon2id (pw, rk), 0=없음 (bio)
+    kdf            u8       1=Argon2id (pw, rk), 2=Argon2id + 기기 키 (pw만), 0=없음 (bio)
     saltLength     u8       pw, rk는 16. bio는 0
     salt           saltLength바이트
     memoryKiB      u32      bio는 0
@@ -70,6 +75,8 @@
 | Argon2id 반복 | 2 이상 10 이하 |
 | Argon2id 병렬 | 1 이상 4 이하 |
 | salt 길이 | pw, rk는 정확히 16 |
+| cipherSuite | 1만 허용 |
+| kdf 식별자 | pw는 1 또는 2, rk는 1, bio는 0. 그 밖은 거부 |
 | 본문 길이 | 헤더 뒤, 꼬리표 앞의 남은 바이트와 정확히 일치 |
 | 꼬리표 | SHA-256이 일치해야 함 |
 
@@ -96,5 +103,11 @@ Argon2id 하한은 OWASP 권장 최소(19MiB, t=2, p=1)다. 새로 만드는 슬
 | 파일 | 내용 | 사라지면 |
 |---|---|---|
 | 설정 | 글자 크기 등 | 기본값으로 돌아간다 |
-| 잠금 상태 (ADR-006) | 연속 실패 횟수, 다음 시도 가능 시각 | 대기가 초기화된다 |
+| 잠금 상태 (ADR-006, ADR-017) | 연속 실패 횟수, 대기 기준 시각, 아직 보여 주지 않은 실패 수, 최근 실패 시각 20건 | 대기와 실패 기록이 초기화된다 |
+
+## 7. Keystore 키
+| 키 | 이름 | 용도 | 사라지면 |
+|---|---|---|---|
+| 기기 키 (ADR-016) | `pvm.device.<금고 ID>.<무작위>` | pw 슬롯 KEK에 섞는 HMAC. 사용자 인증 없음 | 금고 비밀번호로 열 수 없다. 복구 카드로 열고 다시 결합한다 |
+| 지문 키 | `pvm.bio.<금고 ID>` | bio 슬롯 래핑. 매번 Class 3 생체인증 | bio 슬롯만 죽는다(ADR-002) |
 | 백업 대기 기록 (ADR-004) | 시도 ID, 저장 시각, 위치 표시 이름, 다시 읽기 결과 | 그 백업이 "확인 안 됨"으로 남는다 |

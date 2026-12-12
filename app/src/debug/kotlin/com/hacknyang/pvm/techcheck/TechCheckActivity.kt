@@ -26,8 +26,13 @@ import com.hacknyang.pvm.domain.ItemKind
 import com.hacknyang.pvm.domain.VaultData
 import com.hacknyang.pvm.domain.VaultDataCodec
 import com.hacknyang.pvm.domain.VaultItem
+import android.content.pm.PackageManager
 import com.hacknyang.pvm.keys.KeystoreBioKey
+import com.hacknyang.pvm.keys.KeystoreDeviceKey
+import com.hacknyang.pvm.lock.AttemptThrottle
+import com.hacknyang.pvm.lock.LockStateStore
 import com.hacknyang.pvm.policy.RecoveryCode
+import com.hacknyang.pvm.vault.DeviceKeyUnavailableException
 import com.hacknyang.pvm.vault.SlotType
 import com.hacknyang.pvm.vault.UnlockedVault
 import com.hacknyang.pvm.vault.VaultCorruptException
@@ -62,6 +67,7 @@ class TechCheckActivity : FragmentActivity() {
     private val dir: File by lazy { File(noBackupFilesDir, "techcheck").apply { mkdirs() } }
     private val store: VaultStore by lazy { VaultStore(dir) }
     private val codeFile: File by lazy { File(dir, "synthetic-recovery-code.txt") }
+    private val lockStore: LockStateStore by lazy { LockStateStore(File(noBackupFilesDir, "techcheck-lock")) }
 
     /** Held only between "open" and the next action; this is a test screen, not the lock model. */
     private var unlocked: UnlockedVault? = null
@@ -87,6 +93,10 @@ class TechCheckActivity : FragmentActivity() {
         button("10. 백업 파일 만들어 저장 위치 고르기 (g)") { background("backup") { startBackup() } }
         button("11. 백업 파일 골라 복구 연습 (g)") { pickBackup() }
         button("12. 시험용 복구 암호 보기 (KeePassDX 입력용)") { showCode() }
+        button("13. 기기 키 만들고 금고 비밀번호에 결합 (열린 상태에서) (d2)") { background("bind") { bindDevice() } }
+        button("14. 기기 키 지우기: 분실 상황 재현 (d2)") { background("lose-key") { loseDeviceKey() } }
+        button("15. 복구 카드로 연 뒤 새 기기 키로 다시 결합 (d2)") { background("rebind") { bindDevice() } }
+        button("16. 틀린 비밀번호 넣기: 대기 시간 확인 (l)") { background("throttle") { wrongAttempt() } }
         log = TextView(this).apply { textSize = 13f; setTextIsSelectable(true) }
         column.addView(log)
         setContentView(ScrollView(this).apply { addView(column) })
@@ -119,6 +129,7 @@ class TechCheckActivity : FragmentActivity() {
         say("[device] RAM total ${mem.totalMem / (1024 * 1024)} MiB, avail ${mem.availMem / (1024 * 1024)} MiB, app heap class ${am.memoryClass} MiB, large ${am.largeMemoryClass} MiB, lowRam=${am.isLowRamDevice}")
         say("[device] BIOMETRIC_STRONG=${describe(strong)}, BIOMETRIC_WEAK=${describe(weak)}")
         say("[device] AES-GCM provider: ${Cipher.getInstance("AES/GCM/NoPadding").provider.name}")
+        say("[device] StrongBox feature declared: ${packageManager.hasSystemFeature(PackageManager.FEATURE_STRONGBOX_KEYSTORE)}")
     }
 
     private fun describe(code: Int) = when (code) {
@@ -214,6 +225,7 @@ class TechCheckActivity : FragmentActivity() {
         val sealed = VaultCrypto.create(SYNTHETIC_PASSWORD.toByteArray(), RecoveryCode.toKdfInput(code), VaultDataCodec.encode(data), Argon2Params.DEFAULT, Argon2Params.DEFAULT)
         dir.listFiles()?.forEach { it.delete() }
         KeystoreBioKey.aliases().forEach(KeystoreBioKey::delete)
+        KeystoreDeviceKey.aliases().forEach(KeystoreDeviceKey::delete)
         store.commit(sealed.fileBytes)
         codeFile.writeText(code)
         unlocked = sealed.state
@@ -223,10 +235,88 @@ class TechCheckActivity : FragmentActivity() {
     private fun openWithSecret(type: SlotType) {
         val secret = if (type == SlotType.PW) SYNTHETIC_PASSWORD.toByteArray() else RecoveryCode.toKdfInput(codeFile.readText().trim())
         val start = System.nanoTime()
-        val opened = store.open { VaultCrypto.openWithSecret(it, type, secret) }
+        val opened = try {
+            store.open { parsed ->
+                if (type == SlotType.PW) {
+                    VaultCrypto.openWithPassword(parsed, secret, KeystoreDeviceKey.aliasesFor(parsed.header.vaultId).map(KeystoreDeviceKey::binder)).vault
+                } else {
+                    VaultCrypto.openWithSecret(parsed, type, secret)
+                }
+            }
+        } catch (e: DeviceKeyUnavailableException) {
+            return say("[open-${type.label}] 기기 키를 쓸 수 없어 비밀번호만으로는 열리지 않습니다. 6번(복구 카드)으로 여세요. (${e.cause?.javaClass?.simpleName ?: "키 없음"})")
+        }
         unlocked = opened.vault
+        lockStore.save(AttemptThrottle.unlockedOtherwise(lockStore.load()))
         val data = VaultDataCodec.decode(opened.vault.body)
-        say("[open-${type.label}] opened in ${(System.nanoTime() - start) / 1_000_000} ms: ${data.items.size} items, data revision ${data.dataRevision}, file revision ${opened.vault.header.fileRevision}, slots ${opened.vault.header.slots.joinToString { it.type.label }}, fellBack=${opened.recoveredFromPrevious}")
+        say("[open-${type.label}] opened in ${(System.nanoTime() - start) / 1_000_000} ms: ${data.items.size} items, data revision ${data.dataRevision}, file revision ${opened.vault.header.fileRevision}, slots ${opened.vault.header.slots.joinToString { it.type.label }}, pw device bound=${opened.vault.header.slot(SlotType.PW)?.deviceBound}, fellBack=${opened.recoveredFromPrevious}")
+    }
+
+    // --- 13 to 16 ---
+
+    /**
+     * Makes a new device key and rebuilds the pw slot on it. From an unbound vault this is "switch
+     * binding on" (new data key); after a lost key it is "bind again" (same data key, new pw slot).
+     */
+    private fun bindDevice() {
+        val state = unlocked ?: return say("[bind] 먼저 5번이나 6번으로 금고를 여세요")
+        val vaultId = state.header.vaultId
+        val alias = KeystoreDeviceKey.newAlias(vaultId)
+        val level = KeystoreDeviceKey.create(alias)
+        val binder = KeystoreDeviceKey.binder(alias)
+        val macTimes = LongArray(5) {
+            val start = System.nanoTime()
+            binder.mac(ByteArray(45))
+            (System.nanoTime() - start) / 1_000_000
+        }
+        val stable = binder.mac(ByteArray(45) { 7 }).contentEquals(binder.mac(ByteArray(45) { 7 }))
+        say("[bind] device key created, security level reported by system: $level, HMAC ${macTimes.joinToString()} ms, deterministic=$stable")
+        val password = SYNTHETIC_PASSWORD.toByteArray()
+        val wasBound = state.header.slot(SlotType.PW)?.deviceBound == true
+        val sealed = if (wasBound) {
+            VaultCrypto.changePassword(state, password, Argon2Params.DEFAULT, binder = binder)
+        } else {
+            val code = VaultDataCodec.decode(state.body).recoveryCode
+            VaultCrypto.rotateDek(state, password, RecoveryCode.toKdfInput(code), state.body, Argon2Params.DEFAULT, Argon2Params.DEFAULT, binder = binder)
+        }
+        store.commitKeyChange(sealed.fileBytes) { VaultCrypto.openWithSecret(it, SlotType.PW, password, binder) }
+        // Only now, with the new file written and opened again, are older keys removed.
+        KeystoreDeviceKey.deleteOthers(vaultId, keep = alias)
+        unlocked = sealed.state
+        say("[bind] ${if (wasBound) "pw slot rebuilt on the new key" else "binding switched on with a new data key"}; slots ${sealed.state.header.slots.joinToString { it.type.label }} (bio slot is dropped by a data key change), device keys for this vault: ${KeystoreDeviceKey.aliasesFor(vaultId).size}")
+        val parsed = VaultFormat.parse(store.current.readBytes())
+        val withoutKey = runCatching { VaultCrypto.openWithSecret(parsed, SlotType.PW, password) }.exceptionOrNull()
+        say("[bind] right password without the device key: ${if (withoutKey is DeviceKeyUnavailableException) "refused" else "FAIL ($withoutKey)"}")
+    }
+
+    private fun loseDeviceKey() {
+        val count = KeystoreDeviceKey.aliases().size
+        KeystoreDeviceKey.aliases().forEach(KeystoreDeviceKey::delete)
+        unlocked = null
+        say("[lose-key] $count device key(s) deleted and vault locked. Now 5번 must refuse and 6번 must open; then 15번 binds again.")
+    }
+
+    private fun wrongAttempt() {
+        val now = System.currentTimeMillis()
+        when (val gate = AttemptThrottle.gate(lockStore.load(), now)) {
+            is AttemptThrottle.Gate.Wait -> {
+                lockStore.save(gate.state)
+                say("[throttle] 기다려야 합니다: ${gate.remainingMs / 1000}초 남음 (연속 실패 ${gate.state.consecutiveFailures}회)")
+            }
+            AttemptThrottle.Gate.Open -> {
+                val booked = AttemptThrottle.begin(lockStore.load(), now)
+                lockStore.save(booked)
+                val parsed = VaultFormat.parse(store.current.readBytes())
+                val result = runCatching {
+                    VaultCrypto.openWithPassword(parsed, "40718264".toByteArray(), KeystoreDeviceKey.aliasesFor(parsed.header.vaultId).map(KeystoreDeviceKey::binder))
+                }.exceptionOrNull()
+                if (result !is WrongSecretException) {
+                    lockStore.save(AttemptThrottle.refund(booked))
+                    return say("[throttle] not counted: ${result?.javaClass?.simpleName}")
+                }
+                say("[throttle] 틀린 비밀번호 ${booked.consecutiveFailures}회째, 다음 시도까지 ${AttemptThrottle.waitAfter(booked.consecutiveFailures) / 1000}초. 금고 파일은 그대로: ${store.current.exists()}")
+            }
+        }
     }
 
     // --- 7 to 9 ---
