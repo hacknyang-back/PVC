@@ -97,7 +97,7 @@
 | (h) | Argon2id 시간과 메모리 | PASS (S24+만) | 19MiB 2회 약 0.13초, 46MiB 2회 약 0.31초, 64MiB 3회 약 0.63초, 128MiB 3회 약 1.3초. OOM 없음(앱 힙 상한 256MiB). 저사양 기기 측정은 BLOCKED(S10 대기) |
 | (l) | 틀린 입력 대기 실기기 확인 | PASS (S24+) | 4회까지 대기 없음, 5회째 30초, 강제 종료 뒤에도 대기와 횟수 유지, 금고 파일 그대로. 재부팅 뒤는 NOT TESTED |
 | (j) | 설치된 앱의 실제 권한 | PASS (S24+) | `dumpsys package`: USE_BIOMETRIC, USE_FINGERPRINT, 앱 전용 내부 권한뿐. INTERNET 없음 |
-| (b) | KeePassDX로 열기 | NOT TESTED | 폰에 KeePassDX 설치 필요 |
+| (b) | KeePassDX로 열기 | PASS (S24+, 구두 보고) | 핵냥이 Play 스토어의 KeePassDX로 S24+에서 만든 백업을 복구 암호(하이픈 포함)로 엶. 금고냥 그룹 아래 로그인 정보 1, 생활 비밀번호 1, 기기 0, 비밀 메모 1, 휴지통 0으로 매핑과 일치. KeePassDX가 화면 캡처를 막아 사진 증거는 없음. 앱 버전 미기록 |
 
 참고: 이 폰은 보안 설정 때문에 디버깅이 30분씩만 허용된다. 실기기 검증은 30분 단위로 묶어서 한다.
 
