@@ -27,6 +27,10 @@
             <meta-data
                 android:name="androidx.profileinstaller.ProfileInstallerInitializer"
                 tools:node="remove" />
+            <!-- No font requests to another app's provider at startup. -->
+            <meta-data
+                android:name="androidx.emoji2.text.EmojiCompatInitializer"
+                tools:node="remove" />
         </provider>
 
         <activity
