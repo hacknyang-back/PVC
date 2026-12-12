@@ -50,7 +50,13 @@ class UnlockedVault internal constructor(
     val header: VaultHeader,
     internal val dek: ByteArray,
     val body: ByteArray,
-)
+) {
+    /** Overwrites the data key and the decrypted body. Best effort: the JVM may hold other copies. */
+    fun wipe() {
+        dek.fill(0)
+        body.fill(0)
+    }
+}
 
 /** Result of an operation that produced new file bytes to commit. */
 class SealedVault(val fileBytes: ByteArray, val state: UnlockedVault)
@@ -187,7 +193,7 @@ object VaultCrypto {
     private fun seal(header: VaultHeader, dek: ByteArray, body: ByteArray, rng: RandomSource): SealedVault {
         val nonce = rng.bytes(Aead.NONCE_LENGTH)
         val ciphertext = Aead.seal(dek, nonce, body, header.encode())
-        return SealedVault(VaultFormat.encode(header, nonce, ciphertext), UnlockedVault(header, dek, body))
+        return SealedVault(VaultFormat.encode(header, nonce, ciphertext), UnlockedVault(header, dek.copyOf(), body.copyOf()))
     }
 
     private fun next(state: UnlockedVault, slots: List<Slot> = state.header.slots): VaultHeader =

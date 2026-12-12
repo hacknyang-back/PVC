@@ -1,0 +1,320 @@
+package com.hacknyang.pvm.session
+
+import com.hacknyang.pvm.crypto.Argon2Params
+import com.hacknyang.pvm.lock.AttemptThrottle
+import com.hacknyang.pvm.policy.RecoveryCode
+import com.hacknyang.pvm.vault.BioWrapper
+import com.hacknyang.pvm.vault.DeviceBinder
+import com.hacknyang.pvm.vault.DeviceKeyUnavailableException
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+import java.security.SecureRandom
+import javax.crypto.Cipher
+import javax.crypto.Mac
+import javax.crypto.spec.GCMParameterSpec
+import javax.crypto.spec.SecretKeySpec
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertNotEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/** Software stand-in for the phone's key store. It proves the session's order of steps, not the hardware. */
+private class FakeKeyring : DeviceKeyring {
+    val keys = LinkedHashMap<String, ByteArray>()
+    var failNextCreate = false
+    private var counter = 0
+
+    private fun binder(alias: String) = DeviceBinder { input ->
+        val key = keys[alias] ?: throw DeviceKeyUnavailableException()
+        Mac.getInstance("HmacSHA256").apply { init(SecretKeySpec(key, "HmacSHA256")) }.doFinal(input)
+    }
+
+    override fun create(vaultId: ByteArray): DeviceKeyring.NewKey {
+        if (failNextCreate) {
+            failNextCreate = false
+            throw IllegalStateException("key store refused")
+        }
+        val alias = "key-${counter++}"
+        keys[alias] = ByteArray(32).also(SecureRandom()::nextBytes)
+        return DeviceKeyring.NewKey(alias, binder(alias))
+    }
+
+    override fun binders(vaultId: ByteArray): List<DeviceBinder> = keys.keys.map(::binder)
+    override fun delete(alias: String) { keys.remove(alias) }
+    override fun deleteOthers(vaultId: ByteArray, keep: String) { keys.keys.retainAll(setOf(keep)) }
+}
+
+/** Stand-in for the fingerprint-unlocked Keystore cipher. */
+private class FakeBio : BioWrapper {
+    private val key = ByteArray(32).also(SecureRandom()::nextBytes)
+    override fun wrap(dek: ByteArray, aad: ByteArray): Pair<ByteArray, ByteArray> {
+        val nonce = ByteArray(12).also(SecureRandom()::nextBytes)
+        val c = Cipher.getInstance("AES/GCM/NoPadding")
+        c.init(Cipher.ENCRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(128, nonce))
+        c.updateAAD(aad)
+        return nonce to c.doFinal(dek)
+    }
+
+    override fun unwrap(nonce: ByteArray, wrappedDek: ByteArray, aad: ByteArray): ByteArray {
+        val c = Cipher.getInstance("AES/GCM/NoPadding")
+        c.init(Cipher.DECRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(128, nonce))
+        c.updateAAD(aad)
+        return c.doFinal(wrappedDek)
+    }
+}
+
+class VaultSessionTest {
+    @get:Rule
+    val folder = TemporaryFolder()
+
+    private val small = Argon2Params(19 * 1024, 2, 1)
+    private val password = "40718263"
+    private var clock = 1_000_000L
+    private val keyring = FakeKeyring()
+
+    private fun session(dir: File = folder.root) = VaultSession(dir, keyring, small, small) { clock }
+
+    /** First run up to a confirmed card. Returns the session and the card's code. */
+    private fun onboarded(): Pair<VaultSession, String> {
+        val s = session()
+        s.createVault(password)
+        val code = s.newCard()
+        assertEquals(CardResult.Confirmed(bioDropped = false), s.confirmCard(code, password))
+        return s to code
+    }
+
+    @Test
+    fun `no vault at first, locked after creation`() {
+        val s = session()
+        assertEquals(Startup.NoVault, s.startup())
+        s.createVault(password)
+        assertTrue(s.isUnlocked)
+        assertFalse(s.deviceBound)
+        assertFalse(s.data().recoveryCodeConfirmed)
+        val again = session()
+        val locked = assertIs<Startup.Locked>(again.startup())
+        assertFalse(locked.deviceBound)
+        assertNull(locked.bioNonce)
+        assertFalse(again.isUnlocked)
+    }
+
+    @Test
+    fun `weak password is refused before anything is written`() {
+        val s = session()
+        assertFailsWith<IllegalStateException> { s.createVault("12345678") }
+        assertEquals(Startup.NoVault, s.startup())
+    }
+
+    @Test
+    fun `confirming the card ties the password to the phone and makes the card work`() {
+        val (s, code) = onboarded()
+        assertTrue(s.deviceBound)
+        assertTrue(s.data().recoveryCodeConfirmed)
+        assertEquals(code, s.data().recoveryCode)
+        assertEquals(1, keyring.keys.size)
+        s.lock()
+
+        val later = session()
+        assertTrue(assertIs<Startup.Locked>(later.startup()).deviceBound)
+        assertIs<UnlockResult.Opened>(later.unlockWithPassword(password))
+        later.lock()
+        assertIs<UnlockResult.Opened>(later.unlockWithRecoveryCode(code))
+    }
+
+    @Test
+    fun `the code made at creation is never the card code`() {
+        val s = session()
+        s.createVault(password)
+        val hidden = s.data().recoveryCode
+        val code = s.newCard()
+        assertNotEquals(hidden, code)
+        s.confirmCard(code, password)
+        s.lock()
+        assertEquals(UnlockResult.Wrong(0, 0), s.unlockWithRecoveryCode(hidden))
+    }
+
+    @Test
+    fun `mistyped card changes nothing`() {
+        val s = session()
+        s.createVault(password)
+        val code = s.newCard()
+        val digits = code.replace("-", "")
+        val slip = (if (digits[0] == '1') "2" else "1") + digits.substring(1)
+        assertEquals(CardResult.Mismatch(checkDigitsOk = false), s.confirmCard(slip, password))
+        assertEquals(CardResult.Mismatch(checkDigitsOk = false), s.confirmCard(digits.dropLast(4), password))
+        assertEquals(CardResult.Mismatch(checkDigitsOk = true), s.confirmCard(RecoveryCode.generate(), password))
+        assertFalse(s.deviceBound)
+        assertFalse(s.data().recoveryCodeConfirmed)
+        assertTrue(keyring.keys.isEmpty())
+        // The same card can still be confirmed, typed without hyphens.
+        assertIs<CardResult.Confirmed>(s.confirmCard(digits, password))
+    }
+
+    @Test
+    fun `wrong password at card confirmation does not become the new password`() {
+        val s = session()
+        s.createVault(password)
+        val code = s.newCard()
+        assertEquals(CardResult.WrongPassword, s.confirmCard(code, "50829374"))
+        assertFalse(s.deviceBound)
+        assertTrue(keyring.keys.isEmpty())
+        s.lock()
+        assertIs<UnlockResult.Opened>(s.unlockWithPassword(password))
+    }
+
+    @Test
+    fun `leaving in the middle of the card step keeps the vault usable and the next card is new`() {
+        val s = session()
+        s.createVault(password)
+        val first = s.newCard()
+        s.lock()
+        assertIs<UnlockResult.Opened>(s.unlockWithPassword(password))
+        assertFailsWith<IllegalStateException> { s.confirmCard(first, password) }
+        val second = s.newCard()
+        assertNotEquals(first, second)
+        assertIs<CardResult.Confirmed>(s.confirmCard(second, password))
+        s.lock()
+        assertEquals(UnlockResult.Wrong(0, 0), s.unlockWithRecoveryCode(first))
+        assertIs<UnlockResult.Opened>(s.unlockWithRecoveryCode(second))
+    }
+
+    @Test
+    fun `key store failure while binding leaves the old vault and no stray key`() {
+        val s = session()
+        s.createVault(password)
+        val code = s.newCard()
+        keyring.failNextCreate = true
+        assertFailsWith<IllegalStateException> { s.confirmCard(code, password) }
+        assertTrue(keyring.keys.isEmpty())
+        s.lock()
+        assertIs<UnlockResult.Opened>(s.unlockWithPassword(password))
+        assertFalse(s.deviceBound)
+    }
+
+    @Test
+    fun `wrong passwords wait from the fifth, survive a restart and never delete`() {
+        val (s, _) = onboarded()
+        s.lock()
+        repeat(4) { assertEquals(UnlockResult.Wrong(it + 1, 0), s.unlockWithPassword("50829374")) }
+        assertEquals(UnlockResult.Wrong(5, 30_000), s.unlockWithPassword("50829374"))
+        val restarted = session()
+        assertIs<Startup.Locked>(restarted.startup())
+        assertEquals(UnlockResult.MustWait(30_000), restarted.unlockWithPassword(password))
+        clock += 29_999
+        assertEquals(UnlockResult.MustWait(1), restarted.unlockWithPassword(password))
+        clock += 1
+        assertIs<UnlockResult.Opened>(restarted.unlockWithPassword(password))
+        assertEquals(5, restarted.failureReport()?.count)
+        restarted.acknowledgeFailures()
+        assertNull(restarted.failureReport())
+        assertEquals(0, restarted.waitRemainingMs())
+    }
+
+    @Test
+    fun `recovery card works during a wait and clears it`() {
+        val (s, code) = onboarded()
+        s.lock()
+        repeat(5) { s.unlockWithPassword("50829374") }
+        assertTrue(s.waitRemainingMs() > 0)
+        assertIs<UnlockResult.Opened>(s.unlockWithRecoveryCode(code))
+        assertEquals(0, s.waitRemainingMs())
+        assertEquals(5, s.failureReport()?.count)
+    }
+
+    @Test
+    fun `lost device key is not a wrong password and the card leads to a new password`() {
+        val (s, code) = onboarded()
+        s.lock()
+        keyring.keys.clear()
+        repeat(6) { assertEquals(UnlockResult.DeviceKeyUnavailable, s.unlockWithPassword(password)) }
+        assertEquals(0, s.waitRemainingMs())
+        assertNull(s.failureReport())
+
+        assertIs<UnlockResult.Opened>(s.unlockWithRecoveryCode(code))
+        assertTrue(s.mustSetPassword)
+        s.setPasswordAfterRecovery("60931847")
+        assertFalse(s.mustSetPassword)
+        assertTrue(s.deviceBound)
+        assertEquals(1, keyring.keys.size)
+        s.lock()
+        assertEquals(UnlockResult.Wrong(1, 0), s.unlockWithPassword(password))
+        assertIs<UnlockResult.Opened>(s.unlockWithPassword("60931847"))
+        s.lock()
+        assertIs<UnlockResult.Opened>(s.unlockWithRecoveryCode(code))
+    }
+
+    @Test
+    fun `forgotten password with the device key present leaves one key afterwards`() {
+        val (s, code) = onboarded()
+        s.lock()
+        s.unlockWithRecoveryCode(code)
+        s.setPasswordAfterRecovery("60931847")
+        assertEquals(1, keyring.keys.size)
+        s.lock()
+        assertIs<UnlockResult.Opened>(s.unlockWithPassword("60931847"))
+    }
+
+    @Test
+    fun `locking forgets the recovery-card state`() {
+        val (s, code) = onboarded()
+        s.lock()
+        s.unlockWithRecoveryCode(code)
+        s.lock()
+        assertFalse(s.mustSetPassword)
+        assertFailsWith<IllegalStateException> { s.data() }
+        assertIs<UnlockResult.Opened>(s.unlockWithPassword(password))
+    }
+
+    @Test
+    fun `fingerprint slot opens the vault, is dropped by binding and can be removed`() {
+        val s = session()
+        s.createVault(password)
+        val bio = FakeBio()
+        s.setBio(bio)
+        s.lock()
+        assertIs<Startup.Locked>(s.startup()).bioNonce!!
+        assertIs<UnlockResult.Opened>(s.unlockWithBio(bio))
+        assertNull(session().unlockWithBio(FakeBio()))
+
+        val code = s.newCard()
+        assertEquals(CardResult.Confirmed(bioDropped = true), s.confirmCard(code, password))
+        assertFalse(s.hasBioSlot)
+        s.setBio(bio)
+        s.lock()
+        assertIs<UnlockResult.Opened>(s.unlockWithBio(bio))
+        s.removeBio()
+        s.lock()
+        assertNull(assertIs<Startup.Locked>(s.startup()).bioNonce)
+    }
+
+    @Test
+    fun `a second card on a bound vault replaces the first without the password`() {
+        val (s, first) = onboarded()
+        val second = s.newCard()
+        assertEquals(CardResult.Confirmed(bioDropped = false), s.confirmCard(second, null))
+        s.lock()
+        assertEquals(UnlockResult.Wrong(0, 0), s.unlockWithRecoveryCode(first))
+        assertIs<UnlockResult.Opened>(s.unlockWithRecoveryCode(second))
+        s.lock()
+        assertIs<UnlockResult.Opened>(s.unlockWithPassword(password))
+    }
+
+    @Test
+    fun `unreadable files report damage and are left in place`() {
+        val (s, _) = onboarded()
+        s.lock()
+        val files = folder.root.listFiles()!!.filter { it.name.endsWith(".pvmvault") }
+        assertTrue(files.isNotEmpty())
+        files.forEach { it.writeBytes(ByteArray(64)) }
+        assertEquals(Startup.Damaged, session().startup())
+        assertEquals(UnlockResult.Damaged, session().unlockWithPassword(password))
+        assertEquals(0, AttemptThrottle.waitAfter(0))
+        assertNull(session().failureReport())
+        assertTrue(folder.root.listFiles()!!.isNotEmpty())
+    }
+}
