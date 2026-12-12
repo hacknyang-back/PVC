@@ -54,6 +54,8 @@ fun App(model: AppModel) {
         is Screen.ItemView -> ItemViewScreen(model, screen.item)
         is Screen.ItemEdit -> ItemEditScreen(model, screen)
         is Screen.Trash -> TrashScreen(model, screen.items)
+        is Screen.RestoreCode -> RestoreCodeScreen(model, screen)
+        is Screen.RestorePreview -> RestorePreviewScreen(model, screen.summary)
     }
     BackupDialogs(model)
 }
@@ -93,6 +95,10 @@ private fun noticeText(model: AppModel): String? = when (model.notice) {
     Notice.CARD_PASSWORD -> stringResource(R.string.card_error_password)
     Notice.BIO_FAILED -> stringResource(R.string.bio_error_failed)
     Notice.BIO_ENROL -> stringResource(R.string.bio_error_enrol)
+    Notice.RESTORE_WRONG -> stringResource(R.string.restore_error_wrong)
+    Notice.RESTORE_NOT_BACKUP -> stringResource(R.string.restore_error_not_backup)
+    Notice.RESTORE_TOO_LARGE -> stringResource(R.string.restore_error_too_large)
+    Notice.RESTORE_READ -> stringResource(R.string.restore_error_read)
     Notice.UNEXPECTED -> stringResource(R.string.error_unexpected, model.noticeDetail)
 }
 
@@ -108,12 +114,16 @@ private fun WelcomeScreen(model: AppModel) {
     Page(
         stringResource(R.string.welcome_title),
         busy = model.busy,
-        bottom = { BigButton(stringResource(R.string.welcome_start), enabled = !model.busy) { model.beginOnboarding() } },
+        bottom = {
+            BigButton(stringResource(R.string.welcome_start), enabled = !model.busy) { model.beginOnboarding() }
+            LinkButton(stringResource(R.string.restore_action), enabled = !model.busy) { model.startRestore() }
+        },
     ) {
         Body(stringResource(R.string.welcome_body_1))
         Body(stringResource(R.string.welcome_body_2))
         Body(stringResource(R.string.welcome_body_3))
         Info(stringResource(R.string.welcome_paper))
+        NoticeBox(model)
     }
 }
 
@@ -179,6 +189,7 @@ private fun NewPasswordScreen(model: AppModel, purpose: PasswordPurpose) {
                 when {
                     again -> R.string.password_again_body
                     purpose == PasswordPurpose.FIRST -> R.string.password_new_body
+                    purpose == PasswordPurpose.RESTORE -> R.string.password_restore_body
                     else -> R.string.password_recovered_body
                 },
             ),
@@ -423,3 +434,48 @@ private fun RecoveryEntryScreen(model: AppModel, input: CodeInput) {
     }
 }
 
+
+// --- restore from a backup ---
+
+@Composable
+private fun RestoreCodeScreen(model: AppModel, screen: Screen.RestoreCode) {
+    val input = screen.input
+    KeepScreenOn()
+    BackHandler { if (!model.busy) model.cancelRestore() }
+    Page(
+        stringResource(R.string.restore_code_title),
+        busy = model.busy,
+        bottom = {
+            NumberPad(enabled = !model.busy, onDigit = { model.dismissNotice(); input.digit(it) }, onDelete = input::delete)
+            BigButton(stringResource(R.string.restore_code_open), enabled = !model.busy) { model.restoreCodeEntered(input.text) }
+        },
+    ) {
+        Body(stringResource(R.string.restore_code_body, screen.fileName))
+        CodeGrid(input.groups, input = input, large = false)
+        NoticeBox(model)
+    }
+}
+
+@Composable
+private fun RestorePreviewScreen(model: AppModel, summary: RestoreSummary) {
+    BackHandler { model.cancelRestore() }
+    Page(
+        stringResource(R.string.restore_preview_title),
+        busy = model.busy,
+        bottom = {
+            BigButton(stringResource(R.string.restore_preview_apply), enabled = !model.busy) { model.restoreApproved() }
+            QuietButton(stringResource(R.string.action_cancel), enabled = !model.busy) { model.cancelRestore() }
+        },
+    ) {
+        val unknown = stringResource(R.string.restore_preview_unknown)
+        val madeAt = summary.createdAtMs?.let { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(it)) } ?: unknown
+        Body(stringResource(R.string.restore_preview_file, summary.fileName))
+        Body(stringResource(R.string.restore_preview_made, madeAt))
+        Body(stringResource(R.string.restore_preview_revision, summary.dataRevision?.toString() ?: unknown))
+        Body(stringResource(R.string.restore_preview_counts, summary.activeCount, summary.trashedCount))
+        if (summary.unsupported.isNotEmpty()) {
+            Warning(stringResource(R.string.restore_preview_unsupported) + "\n" + summary.unsupported.joinToString("\n") { "· $it" })
+        }
+        Info(stringResource(R.string.restore_preview_next))
+    }
+}

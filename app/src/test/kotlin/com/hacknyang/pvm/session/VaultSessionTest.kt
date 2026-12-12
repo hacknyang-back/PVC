@@ -1,5 +1,6 @@
 package com.hacknyang.pvm.session
 
+import com.hacknyang.pvm.backup.BackupFormatException
 import com.hacknyang.pvm.backup.KdbxBackup
 import com.hacknyang.pvm.crypto.Argon2Params
 import com.hacknyang.pvm.domain.ItemKind
@@ -458,6 +459,63 @@ class VaultSessionTest {
         assertIs<UnlockResult.Opened>(s.unlockWithPassword(password))
         assertNull(s.data().backups.single().savedAt)
         assertTrue(s.data().changedSinceBackup)
+    }
+
+    @Test
+    fun `a backup restores onto a new phone with a new password and the same card`() {
+        val (s, code) = onboarded()
+        val kept = login("가짜은행", "Synthetic-1")
+        val trashed = login("가짜상점", "Synthetic-2")
+        s.saveItem(kept)
+        s.saveItem(kept.copy(password = "Synthetic-1b"))
+        s.saveItem(trashed)
+        s.moveToTrash(trashed.id)
+        val revision = s.data().dataRevision
+        val oldId = s.vaultId.toList()
+        val file = s.prepareBackup().file
+
+        val newPhone = folder.newFolder("new-phone")
+        val otherKeys = FakeKeyring()
+        val fresh = VaultSession(newPhone, otherKeys, small, small) { clock }
+        assertEquals(Startup.NoVault, fresh.startup())
+        assertEquals(2, fresh.previewBackup(file, code).items.size)
+        val wrong = RecoveryCode.generate()
+        assertEquals(
+            BackupFormatException.Reason.WRONG_CODE_OR_DAMAGED,
+            assertFailsWith<BackupFormatException> { fresh.restoreFromBackup(file, wrong, "60931847") }.reason,
+        )
+        assertEquals(Startup.NoVault, fresh.startup())
+        assertTrue(otherKeys.keys.isEmpty())
+
+        fresh.restoreFromBackup(file, code, "60931847")
+        assertTrue(fresh.deviceBound)
+        assertEquals(oldId, fresh.vaultId.toList())
+        assertEquals(1, otherKeys.keys.size)
+        fresh.lock()
+        val reopened = VaultSession(newPhone, otherKeys, small, small) { clock }
+        assertTrue(assertIs<Startup.Locked>(reopened.startup()).deviceBound)
+        assertIs<UnlockResult.Wrong>(reopened.unlockWithPassword(password))
+        assertIs<UnlockResult.Opened>(reopened.unlockWithPassword("60931847"))
+        val data = reopened.data()
+        assertEquals(revision, data.dataRevision)
+        assertTrue(data.recoveryCodeConfirmed)
+        assertEquals("Synthetic-1b", data.items.first { it.id == kept.id }.password)
+        assertEquals(listOf("Synthetic-1"), data.items.first { it.id == kept.id }.history.map { it.password })
+        assertTrue(data.items.first { it.id == trashed.id }.trashedAt != null)
+        reopened.lock()
+        assertIs<UnlockResult.Opened>(reopened.unlockWithRecoveryCode(code))
+        assertFailsWith<IllegalStateException> { reopened.restoreFromBackup(file, code, "60931847") }
+    }
+
+    @Test
+    fun `a failed key store leaves no vault behind when restoring`() {
+        val (s, code) = onboarded()
+        val file = s.prepareBackup().file
+        val newPhone = folder.newFolder("new-phone")
+        val otherKeys = FakeKeyring().apply { failNextCreate = true }
+        val fresh = VaultSession(newPhone, otherKeys, small, small) { clock }
+        assertFailsWith<IllegalStateException> { fresh.restoreFromBackup(file, code, "60931847") }
+        assertEquals(Startup.NoVault, fresh.startup())
     }
 
     @Test

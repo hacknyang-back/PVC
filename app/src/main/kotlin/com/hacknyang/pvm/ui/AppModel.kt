@@ -15,6 +15,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
+import com.hacknyang.pvm.backup.BackupFormatException
+import com.hacknyang.pvm.backup.KdbxBackup
 import com.hacknyang.pvm.domain.BackupAttempt
 import com.hacknyang.pvm.domain.ItemKind
 import com.hacknyang.pvm.domain.VaultItem
@@ -40,7 +42,7 @@ import javax.crypto.Cipher
 private const val CLIP_LABEL = "금고냥"
 private const val CLIP_CLEAR_MS = 30_000L
 
-enum class PasswordPurpose { FIRST, AFTER_RECOVERY }
+enum class PasswordPurpose { FIRST, AFTER_RECOVERY, RESTORE }
 
 enum class HomeFilter { ALL, FAVORITE, LOGIN, LIFE, DEVICE, NOTE }
 
@@ -56,6 +58,10 @@ enum class Notice {
     CARD_PASSWORD,
     BIO_FAILED,
     BIO_ENROL,
+    RESTORE_WRONG,
+    RESTORE_NOT_BACKUP,
+    RESTORE_TOO_LARGE,
+    RESTORE_READ,
     UNEXPECTED,
 }
 
@@ -72,6 +78,16 @@ class HomeSummary(
     /** The newest backup confirmed as saved, or null. */
     val lastBackup: BackupAttempt?,
     val changedSinceBackup: Boolean,
+)
+
+/** What a backup holds, without any of its secrets. */
+class RestoreSummary(
+    val fileName: String,
+    val createdAtMs: Long?,
+    val dataRevision: Long?,
+    val activeCount: Int,
+    val trashedCount: Int,
+    val unsupported: List<String>,
 )
 
 sealed interface BackupOutcome {
@@ -112,6 +128,12 @@ sealed interface Screen {
         val draft = ItemDraft(original)
     }
     class Trash(val items: List<VaultItem>) : Screen
+
+    /** A backup file was picked; the card that opens it is typed here. */
+    class RestoreCode(val fileName: String) : Screen {
+        val input = CodeInput()
+    }
+    class RestorePreview(val summary: RestoreSummary) : Screen
 }
 
 /** Asks the fingerprint sensor to unlock [cipher]. Provided by the activity while it is alive. */
@@ -254,6 +276,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
      * button the fingerprint prompt does not open by itself; after coming back to the app it does.
      */
     fun lock(byOwner: Boolean) {
+        // The file picker of "restore from a backup" sends the app to the background from the welcome page.
         if (screen is Screen.Welcome || screen is Screen.Loading || screen is Screen.Damaged) return
         epoch++
         busy = false
@@ -263,6 +286,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         filter = HomeFilter.ALL
         copied = false
         justSaved = false
+        restoreJob = null
         inOnboarding = false
         onboardingPassword = null
         bioAutoPromptDone = byOwner
@@ -433,6 +457,14 @@ class AppModel(app: Application) : AndroidViewModel(app) {
                 onboardingPassword = password
                 show(Screen.CardIntro)
             }
+            PasswordPurpose.RESTORE -> {
+                val job = restoreJob ?: throw IllegalStateException("no backup chosen")
+                val code = job.code ?: throw IllegalStateException("no card typed")
+                session.restoreFromBackup(job.file, code, password)
+                restoreJob = null
+                inOnboarding = true
+                show(nextAfterCard(bioDropped = false))
+            }
             PasswordPurpose.AFTER_RECOVERY -> {
                 session.setPasswordAfterRecovery(password)
                 show(afterKeysSettled().let { next ->
@@ -590,6 +622,101 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         copied = true
         main.removeCallbacks(clearClipboard)
         main.postDelayed(clearClipboard, CLIP_CLEAR_MS)
+    }
+
+    // --- restore from a backup (no vault on this phone yet) ---
+
+    private class RestoreJob(val file: ByteArray, val fileName: String, var code: String? = null)
+
+    /** The picked file and, once typed, the card's code. Dropped on lock and when the restore ends. */
+    @Volatile private var restoreJob: RestoreJob? = null
+
+    /** Opens the system's file picker. Set by the activity. */
+    var openBackupFrom: (() -> Boolean)? = null
+
+    fun startRestore() {
+        notice = null
+        if (openBackupFrom?.invoke() != true) {
+            notice = Notice.RESTORE_READ
+        }
+    }
+
+    /** The picked file is read into memory with a size limit. Nothing is parsed until the card is typed. */
+    fun restoreSource(uri: Uri?) {
+        if (uri == null || screen !is Screen.Welcome) return
+        work {
+            val resolver = getApplication<Application>().contentResolver
+            val limit = KdbxBackup.MAX_FILE_SIZE + 1
+            val bytes = try {
+                resolver.openInputStream(uri)?.use { input ->
+                    val out = ByteArrayOutputStream()
+                    val chunk = ByteArray(64 * 1024)
+                    while (out.size() < limit) {
+                        val n = input.read(chunk, 0, minOf(chunk.size, limit - out.size()))
+                        if (n < 0) break
+                        out.write(chunk, 0, n)
+                    }
+                    out.toByteArray()
+                }
+            } catch (e: Exception) {
+                null
+            }
+            val name = try {
+                resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                    if (c.moveToFirst()) c.getString(0) else null
+                }
+            } catch (e: Exception) {
+                null
+            } ?: "?"
+            when {
+                bytes == null || bytes.isEmpty() -> fail(Notice.RESTORE_READ)
+                bytes.size > KdbxBackup.MAX_FILE_SIZE -> fail(Notice.RESTORE_TOO_LARGE)
+                else -> {
+                    restoreJob = RestoreJob(bytes, name)
+                    show(Screen.RestoreCode(name))
+                }
+            }
+        }
+    }
+
+    fun restoreCodeEntered(typed: String) {
+        val job = restoreJob ?: return
+        when (val parsed = RecoveryCode.parse(typed)) {
+            RecoveryCode.ParseResult.Incomplete -> notice = Notice.CARD_INCOMPLETE
+            is RecoveryCode.ParseResult.CheckFailed -> notice = Notice.CARD_MISMATCH
+            is RecoveryCode.ParseResult.Valid -> work {
+                try {
+                    val preview = session.previewBackup(job.file, parsed.canonical)
+                    job.code = parsed.canonical
+                    show(
+                        Screen.RestorePreview(
+                            RestoreSummary(
+                                job.fileName, preview.createdAt?.toEpochMilli(), preview.dataRevision,
+                                preview.activeCount, preview.trashedCount, preview.unsupported,
+                            ),
+                        ),
+                    )
+                } catch (e: BackupFormatException) {
+                    fail(
+                        when (e.reason) {
+                            BackupFormatException.Reason.WRONG_CODE_OR_DAMAGED -> Notice.RESTORE_WRONG
+                            BackupFormatException.Reason.TOO_LARGE, BackupFormatException.Reason.EXPANDS_TOO_LARGE -> Notice.RESTORE_TOO_LARGE
+                            else -> Notice.RESTORE_NOT_BACKUP
+                        },
+                    )
+                }
+            }
+        }
+    }
+
+    fun restoreApproved() {
+        if (restoreJob?.code != null) screen = Screen.NewPassword(PasswordPurpose.RESTORE)
+    }
+
+    fun cancelRestore() {
+        restoreJob = null
+        notice = null
+        screen = Screen.Welcome
     }
 
     // --- backup ---

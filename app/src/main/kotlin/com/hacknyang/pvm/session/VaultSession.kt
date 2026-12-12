@@ -4,6 +4,7 @@ import com.hacknyang.pvm.crypto.Argon2Params
 import com.hacknyang.pvm.crypto.AuthenticationFailedException
 import com.hacknyang.pvm.domain.VaultData
 import com.hacknyang.pvm.backup.BackupFormatException
+import com.hacknyang.pvm.backup.BackupPreview
 import com.hacknyang.pvm.backup.KdbxBackup
 import com.hacknyang.pvm.domain.BackupAttempt
 import com.hacknyang.pvm.domain.VaultDataCodec
@@ -30,6 +31,7 @@ import com.hacknyang.pvm.vault.WrongSecretException
 import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
+import java.security.SecureRandom
 import java.util.Base64
 import java.time.Instant
 import java.util.UUID
@@ -358,6 +360,57 @@ class VaultSession(
         // Bookkeeping only: the data revision stays as it is (ADR-003).
         if (backups != data.backups) commit(data.copy(backups = backups))
         pendingBackups.delete()
+    }
+
+    // --- restore ---
+
+    /** Opens a backup file in memory to show what it holds. Changes nothing (also used for practice). */
+    @Throws(BackupFormatException::class)
+    fun previewBackup(file: ByteArray, canonicalCode: String): BackupPreview = KdbxBackup.read(file, canonicalCode)
+
+    /**
+     * Builds this phone's vault from a backup when there is none yet (new phone, reinstall). The
+     * vault keeps the backup's id (ADR-008), the card that opened the backup stays its card, and the
+     * new password is bound to a new device key at once: typing the card just now is the card check
+     * (ADR-016).
+     */
+    @Throws(BackupFormatException::class)
+    fun restoreFromBackup(file: ByteArray, canonicalCode: String, newPassword: String) {
+        check(!store.exists()) { "a vault already exists" }
+        check(VaultPasswordPolicy.check(newPassword, digitsOnly = false) == null) { "password not allowed" }
+        val backup = KdbxBackup.read(file, canonicalCode)
+        val vaultId = backup.vaultId?.let(::parseVaultId) ?: ByteArray(VaultFormat.VAULT_ID_LENGTH).also(SecureRandom()::nextBytes)
+        val data = VaultData(
+            dataRevision = maxOf(backup.dataRevision ?: 1, 1),
+            recoveryCode = canonicalCode,
+            recoveryCodeConfirmed = true,
+            items = backup.items,
+        )
+        val secret = VaultPasswordPolicy.toKdfInput(newPassword)
+        try {
+            val key = keyring.create(vaultId)
+            val sealed = try {
+                val created = VaultCrypto.create(
+                    secret, RecoveryCode.toKdfInput(canonicalCode), VaultDataCodec.encode(data), pwParams, rkParams,
+                    vaultId = vaultId, binder = key.binder,
+                )
+                store.commit(created.fileBytes)
+                created
+            } catch (e: Exception) {
+                keyring.delete(key.alias)
+                throw e
+            }
+            keyring.deleteOthers(vaultId, keep = key.alias)
+            lockStore.save(LockState.EMPTY)
+            unlocked = sealed.state
+        } finally {
+            secret.fill(0)
+        }
+    }
+
+    private fun parseVaultId(hex: String): ByteArray? {
+        if (hex.length != VaultFormat.VAULT_ID_LENGTH * 2 || !hex.all { it in "0123456789abcdef" }) return null
+        return ByteArray(VaultFormat.VAULT_ID_LENGTH) { hex.substring(it * 2, it * 2 + 2).toInt(16).toByte() }
     }
 
     // --- first run ---

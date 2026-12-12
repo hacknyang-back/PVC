@@ -19,12 +19,14 @@ import javax.crypto.Cipher
  * is excluded from screenshots and from the recent-apps preview.
  */
 private const val REQUEST_SAVE_BACKUP = 4101
+private const val REQUEST_OPEN_BACKUP = 4102
 
 class MainActivity : FragmentActivity() {
     private val model: AppModel by viewModels()
 
     private val prompter = BioPrompter { cipher, enrol, onSuccess, onGaveUp -> prompt(cipher, enrol, onSuccess, onGaveUp) }
     private val savePicker: (String) -> Boolean = { name -> openSavePicker(name) }
+    private val openPicker: () -> Boolean = { openFilePicker() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Saved state is not handed on: no screen of this app may be rebuilt from a Bundle.
@@ -33,6 +35,7 @@ class MainActivity : FragmentActivity() {
         enableEdgeToEdge()
         model.prompter = prompter
         model.saveBackupTo = savePicker
+        model.openBackupFrom = openPicker
         setContent { PvmTheme { App(model) } }
     }
 
@@ -61,16 +64,30 @@ class MainActivity : FragmentActivity() {
         }
     }
 
+    @Suppress("DEPRECATION")
+    private fun openFilePicker(): Boolean {
+        // Any type: file managers label .kdbx files in different ways. The file is checked after it is read.
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+        return try {
+            startActivityForResult(intent, REQUEST_OPEN_BACKUP)
+            true
+        } catch (e: ActivityNotFoundException) {
+            false
+        }
+    }
+
     @Deprecated("See openSavePicker")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         // Only the address of the chosen place is taken from the result. Nothing else in it is read.
         if (requestCode == REQUEST_SAVE_BACKUP) model.backupDestination(if (resultCode == RESULT_OK) data?.data else null)
+        if (requestCode == REQUEST_OPEN_BACKUP && resultCode == RESULT_OK) model.restoreSource(data?.data)
     }
 
     override fun onDestroy() {
         if (model.prompter === prompter) model.prompter = null
         if (model.saveBackupTo === savePicker) model.saveBackupTo = null
+        if (model.openBackupFrom === openPicker) model.openBackupFrom = null
         super.onDestroy()
     }
 
