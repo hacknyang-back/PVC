@@ -58,8 +58,8 @@ class MainActivity : FragmentActivity() {
         // Saved state is not handed on: no screen of this app may be rebuilt from a Bundle.
         super.onCreate(null)
         window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
-        // The header band is dark: light status bar icons on it.
-        enableEdgeToEdge(statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
+        // The page tops are light: dark status bar icons, light ones in the dark theme.
+        enableEdgeToEdge(statusBarStyle = SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT))
         SiteIcons.init(applicationContext)
         model.prompter = prompter
         model.saveBackupTo = savePicker

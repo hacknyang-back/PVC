@@ -220,17 +220,8 @@ internal fun GuardScreen(model: AppModel, status: SecurityStatus, record: GuardR
         busy = model.busy,
         bottom = null,
         tabs = { TabBar(model, Tab.GUARD) },
-        header = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Mascot(44.dp)
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.guard_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.semantics { heading() })
-                    Text(stringResource(R.string.guard_lead), style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.78f))
-                }
-            }
-        },
     ) {
+        Text(stringResource(R.string.guard_lead), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 4.dp))
         // 0. The passwords themselves, checked on the phone.
         SectionTitle(stringResource(R.string.health_title))
         HealthSection(model, health)

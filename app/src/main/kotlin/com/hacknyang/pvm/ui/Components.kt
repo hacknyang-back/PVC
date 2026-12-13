@@ -141,11 +141,24 @@ fun PvmTheme(content: @Composable () -> Unit) {
     MaterialTheme(colorScheme = if (isSystemInDarkTheme()) Dark else Light, typography = type, content = content)
 }
 
-/** The dark band at the top of every page, as on the HackNyang series cards. */
+/**
+ * The top of every page: the page's own light ground, the title in dark ink and a hairline under it.
+ * Every tab uses the same height and type (HackNyang, 2026-12-13: the dark bands of different sizes looked
+ * dated); the mascot stays on the welcome and lock screens only.
+ */
 @Composable
 fun HeaderBand(content: @Composable ColumnScope.() -> Unit) {
-    Surface(color = Brand.Night, contentColor = Color.White, shape = RoundedCornerShape(bottomStart = 20.dp, bottomEnd = 20.dp), modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.statusBarsPadding().padding(start = 18.dp, end = 10.dp, top = 8.dp, bottom = 14.dp), content = content)
+    Surface(color = MaterialTheme.colorScheme.background, contentColor = MaterialTheme.colorScheme.onBackground, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.statusBarsPadding().padding(start = 20.dp, end = 8.dp, top = 6.dp, bottom = 8.dp), content = content)
+    }
+}
+
+/** The title row of a tab or page: one size everywhere, actions at the right. */
+@Composable
+fun TitleRow(title: String, actions: @Composable () -> Unit = {}) {
+    Row(Modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(title, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onBackground, maxLines = 1, modifier = Modifier.weight(1f).semantics { heading() })
+        actions()
     }
 }
 
@@ -158,7 +171,7 @@ fun BrandLine(mascot: Dp = 56.dp, trailing: @Composable () -> Unit = {}) {
         Column(Modifier.weight(1f)) {
             Text(
                 buildAnnotatedString {
-                    withStyle(SpanStyle(color = Color.White)) { append("HackNyang ") }
+                    withStyle(SpanStyle(color = MaterialTheme.colorScheme.onBackground)) { append("HackNyang ") }
                     withStyle(SpanStyle(color = Brand.Mark)) { append("PVC") }
                 },
                 fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1,
@@ -166,9 +179,9 @@ fun BrandLine(mascot: Dp = 56.dp, trailing: @Composable () -> Unit = {}) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Paw(16.dp, Brand.Mark)
                 Spacer(Modifier.width(5.dp))
-                Text(stringResource(R.string.brand_product), fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 1)
+                Text(stringResource(R.string.brand_product), fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onBackground, maxLines = 1)
             }
-            Text("Password Vault Center", fontSize = 12.sp, color = Color.White.copy(alpha = 0.62f), maxLines = 1)
+            Text("Password Vault Center", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
         }
         trailing()
     }
@@ -177,8 +190,8 @@ fun BrandLine(mascot: Dp = 56.dp, trailing: @Composable () -> Unit = {}) {
 /** The series' outlined pill tag, in the accent colour. */
 @Composable
 fun BrandPill(text: String) {
-    Surface(shape = RoundedCornerShape(50), color = Color.Transparent, border = BorderStroke(1.dp, Brand.Accent.copy(alpha = 0.7f))) {
-        Text(text, Modifier.padding(horizontal = 10.dp, vertical = 4.dp), color = Brand.Accent, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+    Surface(shape = RoundedCornerShape(50), color = Color.Transparent, border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.6f))) {
+        Text(text, Modifier.padding(horizontal = 10.dp, vertical = 4.dp), color = MaterialTheme.colorScheme.primary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -207,12 +220,10 @@ fun Page(
                     header()
                 } else {
                     // Actions such as "edit" or "lock" sit at the top right, away from the everyday buttons.
-                    Row(Modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(title, style = MaterialTheme.typography.titleLarge, color = Color.White, modifier = Modifier.weight(1f).semantics { heading() })
-                        actions()
-                    }
+                    TitleRow(title, actions)
                 }
             }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             Box(Modifier.fillMaxWidth().height(3.dp)) {
                 if (busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 26.dp), color = Brand.Accent, trackColor = Color.Transparent)
             }
@@ -236,7 +247,7 @@ fun Page(
 /** A white button on the dark band: lock, settings, edit. Text with an icon, never an icon alone. */
 @Composable
 fun BandAction(text: String, icon: ImageVector, enabled: Boolean = true, onClick: () -> Unit) {
-    TextButton(onClick, enabled = enabled, colors = ButtonDefaults.textButtonColors(contentColor = Color.White), contentPadding = PaddingValues(horizontal = 10.dp)) {
+    TextButton(onClick, enabled = enabled, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.primary), contentPadding = PaddingValues(horizontal = 10.dp)) {
         Icon(icon, null, Modifier.size(20.dp))
         Spacer(Modifier.width(6.dp))
         Text(text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)

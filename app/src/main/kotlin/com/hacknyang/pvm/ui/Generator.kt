@@ -104,14 +104,14 @@ internal fun GeneratorPanel(made: String, style: Style, length: Int, onStyle: (S
                     shape = RoundedCornerShape(50),
                     colors = FilterChipDefaults.filterChipColors(
                         containerColor = MaterialTheme.colorScheme.surface,
-                        selectedContainerColor = Brand.Night,
+                        selectedContainerColor = Brand.AccentDeep,
                         selectedLabelColor = Color.White,
                     ),
                     border = FilterChipDefaults.filterChipBorder(
                         enabled = true,
                         selected = style == option,
                         borderColor = MaterialTheme.colorScheme.outlineVariant,
-                        selectedBorderColor = Brand.Night,
+                        selectedBorderColor = Brand.AccentDeep,
                     ),
                 )
             }

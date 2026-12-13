@@ -269,10 +269,7 @@ internal fun HomeScreen(model: AppModel, summary: HomeSummary) {
         busy = model.busy,
         header = {
             // Adding and locking sit at the top; settings moved to the tab bar.
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Mascot(40.dp)
-                Spacer(Modifier.width(10.dp))
-                Text(stringResource(R.string.home_title), style = MaterialTheme.typography.titleLarge, color = Color.White, modifier = Modifier.weight(1f).semantics { heading() })
+            TitleRow(stringResource(R.string.home_title)) {
                 BandAction(stringResource(R.string.home_add_short), LineIcons.Plus, enabled = !model.busy) { choosingKind = true }
                 BandAction(stringResource(R.string.home_lock), LineIcons.Lock) { model.lock(byOwner = true) }
             }
@@ -316,14 +313,14 @@ internal fun HomeScreen(model: AppModel, summary: HomeSummary) {
                         shape = RoundedCornerShape(50),
                         colors = FilterChipDefaults.filterChipColors(
                             containerColor = MaterialTheme.colorScheme.surface,
-                            selectedContainerColor = Brand.Night,
+                            selectedContainerColor = Brand.AccentDeep,
                             selectedLabelColor = Color.White,
                         ),
                         border = FilterChipDefaults.filterChipBorder(
                             enabled = true,
                             selected = model.filter == filter,
                             borderColor = MaterialTheme.colorScheme.outlineVariant,
-                            selectedBorderColor = Brand.Night,
+                            selectedBorderColor = Brand.AccentDeep,
                         ),
                     )
                 }
@@ -522,8 +519,8 @@ internal fun ItemViewScreen(model: AppModel, item: VaultItem) {
                 }
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(item.title, style = MaterialTheme.typography.titleLarge, color = Color.White, modifier = Modifier.semantics { heading() })
-                    Text(stringResource(kindLabel(item.kind)), style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.65f))
+                    Text(item.title, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.semantics { heading() })
+                    Text(stringResource(kindLabel(item.kind)), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 // Editing sits at the top right, away from the copy buttons people use every day.
                 BandAction(stringResource(R.string.item_edit), LineIcons.Pencil, enabled = !model.busy) { model.editItem(item) }

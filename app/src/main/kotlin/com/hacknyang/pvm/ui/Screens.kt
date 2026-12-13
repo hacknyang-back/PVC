@@ -455,15 +455,15 @@ private const val SETUP_STEPS = 4
 /** The header of a first-run page: which step of four, as text and as a bar, then the title. */
 @Composable
 private fun SetupHeader(title: String, step: Int) {
-    Text(stringResource(R.string.setup_step, step, SETUP_STEPS), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = Brand.Accent)
+    Text(stringResource(R.string.setup_step, step, SETUP_STEPS), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
     Spacer(Modifier.height(8.dp))
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         for (i in 1..SETUP_STEPS) {
-            Box(Modifier.weight(1f).height(5.dp).background(if (i <= step) Brand.Accent else Color.White.copy(alpha = 0.18f), RoundedCornerShape(50)))
+            Box(Modifier.weight(1f).height(5.dp).background(if (i <= step) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(50)))
         }
     }
     Spacer(Modifier.height(16.dp))
-    Text(title, style = MaterialTheme.typography.headlineSmall, color = Color.White, modifier = Modifier.semantics { heading() })
+    Text(title, style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.semantics { heading() })
 }
 
 /** A step header only while the first run is going on; the same pages opened later from settings keep the plain title. */
@@ -566,8 +566,8 @@ private fun LockedScreen(model: AppModel, screen: Screen.Locked) {
 private fun HeroHeader(title: String, subtitle: String?) {
     BrandLine(trailing = { BrandPill(stringResource(R.string.brand_tag)) })
     Spacer(Modifier.height(22.dp))
-    Text(title, style = MaterialTheme.typography.headlineSmall, color = Color.White, modifier = Modifier.semantics { heading() })
-    if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodyLarge, color = Color.White.copy(alpha = 0.72f))
+    Text(title, style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.semantics { heading() })
+    if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @Composable
