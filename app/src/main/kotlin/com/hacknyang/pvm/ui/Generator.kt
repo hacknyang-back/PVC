@@ -1,5 +1,6 @@
 package com.hacknyang.pvm.ui
 
+import androidx.compose.ui.text.withStyle
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -83,10 +84,18 @@ internal fun StrengthBar(bits: Double) {
 @Composable
 internal fun GeneratorPanel(made: String, style: Style, length: Int, onStyle: (Style) -> Unit, onLength: (Int) -> Unit, onAgain: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(made, style = MaterialTheme.typography.titleLarge, fontFamily = FontFamily.Monospace)
-                StrengthBar(PasswordGenerator.bits(style, length))
+        Surface(
+            shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth(),
+            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        ) {
+            Column(Modifier.padding(start = 18.dp, end = 6.dp, top = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(colorized(made), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, fontFamily = FontFamily.Monospace)
+                    IconButton(onAgain, Modifier.size(48.dp)) {
+                        Icon(LineIcons.Restore, stringResource(R.string.gen_again), Modifier.size(22.dp), tint = MaterialTheme.colorScheme.primary)
+                    }
+                }
+                Box(Modifier.padding(end = 12.dp)) { StrengthBar(PasswordGenerator.bits(style, length)) }
             }
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -129,18 +138,27 @@ internal fun GeneratorPanel(made: String, style: Style, length: Int, onStyle: (S
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         if (style == Style.DIGITS) Text(stringResource(R.string.gen_digits_note), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
-        Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
-            Row(Modifier.padding(start = 14.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    stringResource(if (style == Style.READABLE) R.string.gen_words else R.string.gen_length, length),
-                    Modifier.weight(1f),
-                    style = MaterialTheme.typography.bodyLarge,
-                )
-                TextButton({ if (length > style.minLength) onLength(length - 1) }, enabled = length > style.minLength) { Text(stringResource(R.string.gen_shorter)) }
-                TextButton({ if (length < style.maxLength) onLength(length + 1) }, enabled = length < style.maxLength) { Text(stringResource(R.string.gen_longer)) }
-                IconButton(onAgain, Modifier.size(48.dp)) {
-                    Icon(LineIcons.Restore, stringResource(R.string.gen_again), Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
+        // Length as a slider, as rival apps do; the shorter/longer buttons stay for an exact step.
+        Surface(
+            shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth(),
+            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        ) {
+            Column(Modifier.padding(start = 18.dp, end = 4.dp, top = 6.dp, bottom = 8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        stringResource(if (style == Style.READABLE) R.string.gen_words else R.string.gen_length, length),
+                        Modifier.weight(1f),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    TextButton({ if (length > style.minLength) onLength(length - 1) }, enabled = length > style.minLength) { Text(stringResource(R.string.gen_shorter)) }
+                    TextButton({ if (length < style.maxLength) onLength(length + 1) }, enabled = length < style.maxLength) { Text(stringResource(R.string.gen_longer)) }
                 }
+                androidx.compose.material3.Slider(
+                    value = length.toFloat(),
+                    onValueChange = { v -> val n = Math.round(v); if (n != length) onLength(n) },
+                    valueRange = style.minLength.toFloat()..style.maxLength.toFloat(),
+                    modifier = Modifier.padding(end = 14.dp),
+                )
             }
         }
     }
@@ -188,5 +206,22 @@ internal fun GeneratorScreen(model: AppModel) {
     ) {
         GeneratorPanel(state)
         Text(stringResource(R.string.gen_not_saved), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** Digits in blue and symbols in amber, letters in ink: easier to read back and type, as rival apps do. */
+@Composable
+internal fun colorized(text: String): androidx.compose.ui.text.AnnotatedString {
+    val digit = MaterialTheme.colorScheme.primary
+    val symbol = if (androidx.compose.foundation.isSystemInDarkTheme()) Color(0xFFF5B04C) else Color(0xFFB4530A)
+    return androidx.compose.ui.text.buildAnnotatedString {
+        for (c in text) {
+            val color = when {
+                c.isDigit() -> digit
+                c.isLetter() || c.isWhitespace() -> null
+                else -> symbol
+            }
+            if (color == null) append(c) else withStyle(androidx.compose.ui.text.SpanStyle(color = color)) { append(c) }
+        }
     }
 }

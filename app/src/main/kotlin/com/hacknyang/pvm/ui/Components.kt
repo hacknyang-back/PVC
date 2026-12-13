@@ -223,7 +223,8 @@ fun Page(
                     TitleRow(title, actions)
                 }
             }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            // The welcome and lock heroes float on the page without a rule under them.
+            if (header == null || tabs != null) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             Box(Modifier.fillMaxWidth().height(3.dp)) {
                 if (busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 26.dp), color = Brand.Accent, trackColor = Color.Transparent)
             }

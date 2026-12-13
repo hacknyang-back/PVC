@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
@@ -182,13 +183,13 @@ private fun ItemRow(model: AppModel, item: VaultItem, first: Boolean) {
     val canCopyPassword = item.kind.hasPassword && item.password.isNotEmpty()
     val canCopyUsername = item.kind.hasUsername && item.username.isNotEmpty()
     Column {
-        if (!first) HorizontalDivider(Modifier.padding(start = 74.dp), color = MaterialTheme.colorScheme.outlineVariant)
+        if (!first) HorizontalDivider(Modifier.padding(start = 70.dp), color = MaterialTheme.colorScheme.outlineVariant)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) {
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 68.dp)
+                        .heightIn(min = 64.dp)
                         .combinedClickable(
                             role = Role.Button,
                             onClick = { model.openItem(item) },
@@ -197,7 +198,7 @@ private fun ItemRow(model: AppModel, item: VaultItem, first: Boolean) {
                         .semantics(mergeDescendants = true) {
                             contentDescription = listOfNotNull(item.title, item.username.ifEmpty { null }, kind, favorite.takeIf { item.favorite }).joinToString(", ")
                         }
-                        .padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
+                        .padding(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Monogram(item)
@@ -240,16 +241,16 @@ private fun ItemRow(model: AppModel, item: VaultItem, first: Boolean) {
             }
             if (canCopyPassword) {
                 val label = stringResource(R.string.home_copy_password_label, item.title)
-                OutlinedButton(
+                FilledTonalButton(
                     onClick = { model.copy(item, CopyWhat.PASSWORD) },
-                    modifier = Modifier.padding(end = 10.dp).heightIn(min = 34.dp).semantics { contentDescription = label },
+                    modifier = Modifier.padding(end = 12.dp).heightIn(min = 36.dp).semantics { contentDescription = label },
                     shape = RoundedCornerShape(50),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                    colors = ButtonDefaults.filledTonalButtonColors(containerColor = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.primary),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
                 ) {
-                    Icon(LineIcons.Copy, null, Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.home_copy_password), fontWeight = FontWeight.Bold)
+                    Icon(LineIcons.Copy, null, Modifier.size(16.dp))
+                    Spacer(Modifier.width(5.dp))
+                    Text(stringResource(R.string.home_copy_password), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -292,7 +293,10 @@ internal fun HomeScreen(model: AppModel, summary: HomeSummary) {
         if (summary.items.isEmpty()) {
             EmptyHome()
         } else {
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Filter chips and the sort switch share one line, as in rival apps.
+            val sortLabel = stringResource(R.string.home_sort_label)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for ((filter, label) in listOf(
                     HomeFilter.ALL to R.string.home_filter_all,
                     HomeFilter.FAVORITE to R.string.home_filter_favorite,
@@ -309,7 +313,7 @@ internal fun HomeScreen(model: AppModel, summary: HomeSummary) {
                         selected = model.filter == filter,
                         onClick = { model.filter = filter },
                         label = { Text(stringResource(label), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold) },
-                        modifier = Modifier.heightIn(min = 34.dp),
+                        modifier = Modifier.heightIn(min = 36.dp),
                         shape = RoundedCornerShape(50),
                         colors = FilterChipDefaults.filterChipColors(
                             containerColor = MaterialTheme.colorScheme.surface,
@@ -325,12 +329,6 @@ internal fun HomeScreen(model: AppModel, summary: HomeSummary) {
                     )
                 }
             }
-            // Favourites stay on top either way; below them, what was used last, or the name order.
-            val ordered = if (model.byName) summary.items else summary.items.sortedWith(
-                compareBy<VaultItem>({ !it.favorite }, { -(summary.lastUsed[it.id]?.toEpochMilli() ?: Long.MIN_VALUE + 1) }, { it.title.lowercase() }),
-            )
-            val shown = ordered.filter { model.filter.accepts(it) && it.matches(model.query) }
-            val sortLabel = stringResource(R.string.home_sort_label)
             TextButton(
                 { model.byName = !model.byName },
                 Modifier.heightIn(min = 44.dp).semantics { onClick(sortLabel) { model.byName = !model.byName; true } },
@@ -344,6 +342,12 @@ internal fun HomeScreen(model: AppModel, summary: HomeSummary) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            }
+            // Favourites stay on top either way; below them, what was used last, or the name order.
+            val ordered = if (model.byName) summary.items else summary.items.sortedWith(
+                compareBy<VaultItem>({ !it.favorite }, { -(summary.lastUsed[it.id]?.toEpochMilli() ?: Long.MIN_VALUE + 1) }, { it.title.lowercase() }),
+            )
+            val shown = ordered.filter { model.filter.accepts(it) && it.matches(model.query) }
             if (shown.isEmpty()) {
                 Body(stringResource(R.string.home_no_match))
             } else if (model.byName || model.query.isNotBlank()) {
@@ -513,10 +517,8 @@ internal fun ItemViewScreen(model: AppModel, item: VaultItem) {
         item.title,
         busy = model.busy,
         header = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(48.dp).background(Brand.Accent, RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
-                    Text(item.title.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "?", color = Brand.Night, fontWeight = FontWeight.ExtraBold, fontSize = 22.sp)
-                }
+            Row(Modifier.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Monogram(item, 52.dp)
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
                     Text(item.title, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.semantics { heading() })
@@ -879,28 +881,36 @@ internal fun TrashScreen(model: AppModel, items: List<VaultItem>) {
     }
 }
 
-/** The first letter of the name in a soft square of the accent: lets the eye find a row before reading it. */
+/** Soft tints for the letter circles: the same name always gets the same colour. */
+private val MonogramTints = listOf(
+    Color(0xFFE3EDFF) to Color(0xFF1D4ED8),
+    Color(0xFFDDF4EA) to Color(0xFF0F7A4B),
+    Color(0xFFFFEBD9) to Color(0xFFB4530A),
+    Color(0xFFEDE7FF) to Color(0xFF5B3CC4),
+    Color(0xFFDDF1F7) to Color(0xFF0B6E8A),
+    Color(0xFFFCE4EC) to Color(0xFFB0285A),
+)
+
+/** The site's icon or the first letter in a coloured circle: lets the eye find a row before reading it. */
 @Composable
-private fun Monogram(item: VaultItem) {
+internal fun Monogram(item: VaultItem, size: androidx.compose.ui.unit.Dp = 40.dp) {
     val domain = if (SiteIcons.enabled.value && item.kind == ItemKind.LOGIN) com.hacknyang.pvm.policy.SiteMatch.domainOf(item) else null
     androidx.compose.runtime.LaunchedEffect(domain) { SiteIcons.request(domain) }
     val icon = domain?.let { SiteIcons.icons[it.lowercase()] }
     if (icon != null) {
         Box(
-            Modifier.size(42.dp).background(androidx.compose.ui.graphics.Color.White, RoundedCornerShape(12.dp))
-                .then(androidx.compose.ui.Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp))),
+            Modifier.size(size).background(Color.White, CircleShape)
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            androidx.compose.foundation.Image(icon, null, Modifier.size(26.dp))
+            androidx.compose.foundation.Image(icon, null, Modifier.size(size * 0.6f))
         }
         return
     }
     val letter = item.title.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "?"
-    Box(
-        Modifier.size(42.dp).background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(12.dp)),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(letter, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.ExtraBold, fontSize = 19.sp)
+    val (tint, ink) = MonogramTints[Math.floorMod(item.title.trim().lowercase().hashCode(), MonogramTints.size)]
+    Box(Modifier.size(size).background(tint, CircleShape), contentAlignment = Alignment.Center) {
+        Text(letter, color = ink, fontWeight = FontWeight.Bold, fontSize = (size.value * 0.42f).sp)
     }
 }
 

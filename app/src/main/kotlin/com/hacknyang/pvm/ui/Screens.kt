@@ -1,5 +1,8 @@
 package com.hacknyang.pvm.ui
 
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -564,10 +567,21 @@ private fun LockedScreen(model: AppModel, screen: Screen.Locked) {
 /** The product line of the series, then the page title in large type: welcome and lock screens. */
 @Composable
 private fun HeroHeader(title: String, subtitle: String?) {
-    BrandLine(trailing = { BrandPill(stringResource(R.string.brand_tag)) })
-    Spacer(Modifier.height(22.dp))
-    Text(title, style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.semantics { heading() })
-    if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    // The one place the cat stands large: welcome and lock. Centred, on the light page.
+    Column(Modifier.fillMaxWidth().padding(top = 28.dp, bottom = 12.dp, end = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Mascot(84.dp)
+        Spacer(Modifier.height(14.dp))
+        Text(
+            buildAnnotatedString {
+                append("HackNyang ")
+                withStyle(SpanStyle(color = Brand.Mark)) { append("PVC") }
+            },
+            style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(title, style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onBackground, textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
+        if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+    }
 }
 
 @Composable
