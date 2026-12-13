@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
@@ -11,13 +13,29 @@ android {
         applicationId = "com.hacknyang.pvm"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.2.0-dev"
+        versionCode = 2
+        versionName = "0.3.0"
+    }
+
+    // The release key lives outside the repository. local.properties (never committed) may name its
+    // properties file with pvm.signing=...; without it, release builds stay unsigned.
+    val signing = rootProject.file("local.properties").takeIf { it.exists() }
+        ?.let { f -> Properties().apply { f.inputStream().use(::load) }.getProperty("pvm.signing") }
+        ?.let(::file)?.takeIf { it.exists() }
+        ?.let { f -> Properties().apply { f.inputStream().use(::load) } }
+    signingConfigs {
+        if (signing != null) create("release") {
+            storeFile = file(signing.getProperty("storeFile"))
+            storePassword = signing.getProperty("storePassword")
+            keyAlias = signing.getProperty("keyAlias")
+            keyPassword = signing.getProperty("keyPassword")
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.findByName("release")
         }
     }
 
