@@ -1,5 +1,7 @@
 package com.hacknyang.pvm.ui
 
+import android.net.Uri
+
 import androidx.compose.foundation.border
 
 import androidx.activity.compose.BackHandler
@@ -682,6 +684,27 @@ internal fun ItemEditScreen(model: AppModel, screen: Screen.ItemEdit) {
     var askTrash by remember(screen) { mutableStateOf(false) }
     var generating by remember(screen) { mutableStateOf(false) }
     var badTotp by remember(screen) { mutableStateOf(false) }
+    var scanning by remember(screen) { mutableStateOf(false) }
+    var qrMessage by remember(screen) { mutableStateOf<Int?>(null) }
+    if (scanning) {
+        QrScanner(
+            onCode = { text ->
+                scanning = false
+                when {
+                    text.startsWith("otpauth-migration:") -> qrMessage = R.string.qr_migration
+                    runCatching { Totp.parse(text, issuer = draft.title.trim(), account = draft.username.trim()) }.isSuccess -> {
+                        draft.totp = text
+                        badTotp = false
+                        if (draft.title.isBlank()) draft.title = Uri.parse(text).getQueryParameter("issuer").orEmpty()
+                        qrMessage = R.string.qr_done
+                    }
+                    else -> qrMessage = R.string.qr_not_otp
+                }
+            },
+            onClose = { scanning = false },
+        )
+        return
+    }
     // A new item asks only for the essentials; address, notes and the two-step key open on request.
     var more by remember(screen) { mutableStateOf(original != null || draft.url.isNotEmpty() || draft.notes.isNotEmpty()) }
     val leave = { if (original != null) model.openItem(original) else model.goHome() }
@@ -769,6 +792,8 @@ internal fun ItemEditScreen(model: AppModel, screen: Screen.ItemEdit) {
                     badTotp = false
                 }
                 Text(stringResource(R.string.item_totp_key_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                SmallButton(stringResource(R.string.qr_action), Modifier.fillMaxWidth()) { scanning = true }
+                qrMessage?.let { if (it == R.string.qr_done) Info(stringResource(it)) else Warning(stringResource(it)) }
                 if (badTotp) Warning(stringResource(R.string.item_totp_key_bad))
             }
             SecretField(stringResource(R.string.item_notes), draft.notes, FieldKind.MULTILINE) { draft.notes = it }

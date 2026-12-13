@@ -5,6 +5,9 @@
     <!-- Defensive removal: no dependency may bring network permissions into the merged manifest. -->
     <!-- Used only when the owner taps a check (leak check). There is no server of ours; no vault data is sent. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Only to read a two-step sign-in QR code; asked for when the owner taps that button. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
 
     <application

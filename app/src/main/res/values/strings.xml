@@ -530,4 +530,12 @@
     <string name="news_codes">2단계 인증을 켤 수 있는 곳 %1$d개</string>
     <string name="news_codes_hint">이 사이트들은 인증 앱 코드(OTP)를 지원해요. 사이트에서 2단계 인증을 켜고, 나온 키를 항목 편집의 2단계 인증 키에 넣으면 금고냥이 코드를 보여 줘요.</string>
     <string name="news_sources">자료: Have I Been Pwned 공개 사고 목록, 2FA Directory(2factorauth)</string>
+    <string name="qr_action">QR 코드 찍어서 넣기</string>
+    <string name="qr_title">2단계 인증 QR 코드</string>
+    <string name="qr_body">사이트가 보여 주는 2단계 인증 QR 코드를 네모 안에 맞춰 주세요. 화면은 저장하거나 보내지 않아요.</string>
+    <string name="qr_asking">QR 코드를 찍으려면 카메라를 써도 되는지 물어볼게요.</string>
+    <string name="qr_no_camera">카메라를 쓸 수 없어요. 폰 설정에서 금고냥의 카메라 권한을 켜거나, 설정 키를 직접 붙여 넣어 주세요.</string>
+    <string name="qr_done">QR 코드에서 2단계 인증 키를 넣었어요. 저장하면 코드가 보여요.</string>
+    <string name="qr_not_otp">2단계 인증 QR 코드가 아니에요. 사이트의 2단계 인증 설정 화면에 나온 QR 코드를 찍어 주세요.</string>
+    <string name="qr_migration">구글 OTP의 \'계정 내보내기\' QR 코드는 아직 못 읽어요. 사이트에서 나온 QR 코드를 찍어 주세요.</string>
 </resources>
