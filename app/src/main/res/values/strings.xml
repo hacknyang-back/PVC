@@ -21,7 +21,7 @@
     <!-- Welcome -->
     <string name="welcome_title">금고냥에 오신 것을 환영해요</string>
     <string name="welcome_body_1">비밀번호를 이 폰 안의 금고에 잠가서 보관하는 앱이에요.</string>
-    <string name="welcome_body_2">인터넷을 쓰지 않아요. 회원가입도, 광고도 없어요.</string>
+    <string name="welcome_body_2">우리 서버가 없어요. 회원가입도, 광고도 없어요.</string>
     <string name="welcome_body_3">시작하려면 세 가지를 준비해요.\n1. 금고 비밀번호 정하기\n2. 종이에 복구 카드 적기\n3. 지문으로 열기 켜기 (선택)</string>
     <string name="welcome_paper">종이와 펜을 준비해 주세요. 5분쯤 걸려요.</string>
     <string name="welcome_start">시작하기</string>
@@ -325,7 +325,7 @@
     <string name="setup_step">처음 설정 %1$d / %2$d</string>
     <string name="welcome_row_vault">이 폰 안의 금고에 잠가요</string>
     <string name="welcome_row_vault_detail">비밀번호를 이 폰 안에서만 보관해요.</string>
-    <string name="welcome_row_offline">인터넷을 쓰지 않아요</string>
+    <string name="welcome_row_offline">우리 서버가 없어요</string>
     <string name="welcome_row_offline_detail">회원가입도, 광고도 없어요.</string>
     <string name="welcome_prepare">시작하려면 세 가지를 준비해요</string>
     <string name="welcome_row_password">금고 비밀번호 정하기</string>
@@ -362,8 +362,8 @@
     <string name="guard_now_internet_ok">인터넷: 권한 없음. 이 앱은 밖으로 연결할 수 없어요</string>
     <string name="guard_now_key_unbound">금고 비밀번호 보호: 아직 묶이지 않았어요 · 복구 카드 확인을 마치면 켜져요</string>
     <string name="guard_promise_title">금고냥의 약속</string>
-    <string name="promise_offline_title">인터넷을 쓰지 않아요</string>
-    <string name="promise_offline_body">회원가입도, 서버도, 광고도, 추적도 없어요. 내 정보는 이 폰 안에만 있어요.</string>
+    <string name="promise_offline_title">우리 서버가 없어요</string>
+    <string name="promise_offline_body">회원가입도, 서버도, 광고도, 추적도 없어요. 금고와 비밀번호는 이 폰 밖으로 보내지 않아요. 인터넷은 유출 확인, 공개 목록 받기, 사이트 아이콘(켤 때만)처럼 직접 누를 때만 써요.</string>
     <string name="promise_locked_title">모든 내용을 잠가서 저장해요</string>
     <string name="promise_locked_body">금고 비밀번호나 지문 없이는 금고 파일을 읽을 수 없어요.</string>
     <string name="promise_device_title">금고 파일만 가져가서는 열 수 없어요</string>
