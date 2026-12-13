@@ -548,4 +548,6 @@
     <string name="import_done">%1$d개를 금고에 옮겼어요.</string>
     <string name="import_delete_file">CSV 파일은 비밀번호가 그대로 보이는 파일이에요. 옮긴 뒤에는 꼭 지워 주세요(휴지통도 비우기).</string>
     <string name="import_not_list">비밀번호 목록 CSV 파일이 아니에요. 다른 앱의 \'비밀번호 내보내기\'로 만든 파일을 골라 주세요.</string>
+    <string name="change_at_site">이 사이트에서 비밀번호 바꾸러 가기</string>
+    <string name="change_at_site_detail">%1$s 의 비밀번호 바꾸기 화면을 브라우저로 열어요. 바꾼 뒤 돌아와서 고치기로 새 비밀번호를 저장하세요. 금고는 그동안 잠겨요.</string>
 </resources>

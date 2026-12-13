@@ -593,6 +593,16 @@ internal fun ItemViewScreen(model: AppModel, item: VaultItem) {
             Text(stringResource(R.string.item_tap_to_copy), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 6.dp))
         }
         if (item.totp.isNotEmpty()) TotpCard(model, item)
+        // The site's own "change password" page, by the standard /.well-known/change-password address.
+        val site = if (item.kind == ItemKind.LOGIN && item.password.isNotEmpty()) com.hacknyang.pvm.policy.SiteMatch.domainOf(item)?.let { com.hacknyang.pvm.policy.SiteMatch.host(it) }?.takeIf { it.contains('.') } else null
+        if (site != null) {
+            val context = androidx.compose.ui.platform.LocalContext.current
+            SeriesCard {
+                SeriesRow(LineIcons.Key, stringResource(R.string.change_at_site), detail = stringResource(R.string.change_at_site_detail, site), first = true, chevron = true) {
+                    runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse("https://$site/.well-known/change-password"))) }
+                }
+            }
+        }
         com.hacknyang.pvm.policy.WebAuthn.Passkey.from(item.fields)?.let { pk ->
             SeriesCard { FieldRow(stringResource(R.string.item_passkey), stringResource(R.string.item_passkey_value, pk.rpId), first = true, onCopy = null) }
         }
