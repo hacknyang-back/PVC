@@ -1,5 +1,11 @@
 package com.hacknyang.pvm.ui
 
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import com.hacknyang.pvm.R
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
@@ -54,56 +60,17 @@ object Brand {
 }
 
 /**
- * 금고냥 himself, drawn after HackNyang's reference card (2026-12-13): a pale robot cat head, wider than
- * tall, with tall ears lined in amber, a black visor and two round amber eyes, and a standing
- * padlock at the lower right. Flat colours with one shade and one highlight; no 3D. Drawn, not an
- * image, so it is sharp at every size and costs no file.
+ * 금고냥 himself: HackNyang's own picture (2026-12-13), cut out of the series card, used as it is.
+ * Kept with the picture's own navy ground, in a rounded tile, so its edges stay clean on light\n * screens too. [badge] is kept for callers; the padlock is part of the picture.
  */
 @Composable
-fun Mascot(size: Dp, modifier: Modifier = Modifier, badge: Boolean = true) {
-    Canvas(modifier.size(size)) {
-        val s = this.size.width / 100f
-        fun p(x: Float, y: Float) = Offset(x * s, y * s)
-        fun tri(a: Offset, b: Offset, c: Offset) = Path().apply { moveTo(a.x, a.y); lineTo(b.x, b.y); lineTo(c.x, c.y); close() }
-        val edge = Stroke(width = 2.4f * s, join = StrokeJoin.Round)
-
-        // Ears: pale, outlined, amber inside.
-        val ears = listOf(
-            tri(p(6f, 42f), p(11f, 1f), p(46f, 25f)) to tri(p(12.5f, 33f), p(15f, 8f), p(38f, 24f)),
-            tri(p(80f, 42f), p(75f, 1f), p(40f, 25f)) to tri(p(73.5f, 33f), p(71f, 8f), p(48f, 24f)),
-        )
-        for ((outer, inner) in ears) {
-            drawPath(outer, Brand.Helmet)
-            drawPath(outer, Brand.HelmetShade, style = edge)
-            drawPath(inner, Brand.Accent)
-        }
-        // Head: one shade underneath, the pale face on top, a soft highlight at the upper left.
-        drawRoundRect(Brand.HelmetShade, p(2f, 20f), Size(82f * s, 66f * s), CornerRadius(32f * s))
-        drawRoundRect(Brand.Helmet, p(2f, 18f), Size(82f * s, 62f * s), CornerRadius(31f * s))
-        drawRoundRect(Brand.HelmetShade, p(2f, 18f), Size(82f * s, 62f * s), CornerRadius(31f * s), style = edge)
-        drawOval(Color.White.copy(alpha = 0.75f), p(14f, 22f), Size(26f * s, 9f * s))
-        // Visor, with a faint gloss line.
-        drawRoundRect(Brand.Visor, p(10f, 37f), Size(66f * s, 28f * s), CornerRadius(14f * s))
-        // Eyes: a soft glow, a solid disc, one highlight.
-        // Small upright eyes, set wide: small is what makes him friendly (HackNyang, 2026-12-13).
-        for (x in listOf(27f, 59f)) {
-            drawOval(Brand.Accent.copy(alpha = 0.22f), p(x - 6.5f, 43f), Size(13f * s, 16f * s))
-            drawOval(Brand.Accent, p(x - 4f, 45.5f), Size(8f * s, 11f * s))
-        }
-        if (badge) {
-            // A standing padlock at the lower right: silver shackle, amber body, dark keyhole.
-            val line = Stroke(width = 1.6f * s)
-            drawArc(Brand.HelmetShade, 180f, 180f, false, p(74f, 50f), Size(22f * s, 26f * s), style = Stroke(width = 7f * s, cap = StrokeCap.Butt))
-            drawArc(Brand.Helmet, 180f, 180f, false, p(74f, 50f), Size(22f * s, 26f * s), style = Stroke(width = 4f * s, cap = StrokeCap.Butt))
-            drawRect(Brand.HelmetShade, p(70.5f, 62f), Size(7f * s, 4f * s))
-            drawRect(Brand.HelmetShade, p(92.5f, 62f), Size(7f * s, 4f * s))
-            drawRoundRect(Brand.AccentShade, p(66f, 63f), Size(34f * s, 33f * s), CornerRadius(7f * s))
-            drawRoundRect(Brand.Accent, p(66f, 63f), Size(34f * s, 28f * s), CornerRadius(7f * s))
-            drawRoundRect(Brand.AccentShade, p(66f, 63f), Size(34f * s, 33f * s), CornerRadius(7f * s), style = line)
-            drawCircle(Brand.Night, 3.6f * s, p(83f, 75f))
-            drawLine(Brand.Night, p(83f, 75f), p(83f, 83f), 3.4f * s, StrokeCap.Round)
-        }
-    }
+fun Mascot(size: Dp, modifier: Modifier = Modifier, @Suppress("UNUSED_PARAMETER") badge: Boolean = true) {
+    Image(
+        painter = painterResource(R.drawable.mascot),
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        modifier = modifier.size(size).clip(RoundedCornerShape(size * 0.22f)),
+    )
 }
 /** The series paw, filled. */
 @Composable

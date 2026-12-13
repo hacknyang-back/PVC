@@ -1,23 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 금고냥 (HackNyang PVC Vault): the same shapes as Mascot() in Brand.kt. -->
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp" android:height="108dp"
-    android:viewportWidth="108" android:viewportHeight="108">
-    <group android:translateX="25" android:translateY="23" android:scaleX="0.6" android:scaleY="0.6">
-        <path android:fillColor="#EEF1F5" android:strokeColor="#B9C0CC" android:strokeWidth="2.4" android:strokeLineJoin="round" android:pathData="M6,42 L11,1 L46,25 Z" />
-        <path android:fillColor="#EEF1F5" android:strokeColor="#B9C0CC" android:strokeWidth="2.4" android:strokeLineJoin="round" android:pathData="M80,42 L75,1 L40,25 Z" />
-        <path android:fillColor="#FFA01E" android:pathData="M12.5,33 L15,8 L38,24 Z" />
-        <path android:fillColor="#FFA01E" android:pathData="M73.5,33 L71,8 L48,24 Z" />
-        <path android:fillColor="#B9C0CC" android:pathData="M34,20 H52 A32,32 0 0 1 84,52 V54 A32,32 0 0 1 52,86 H34 A32,32 0 0 1 2,54 V52 A32,32 0 0 1 34,20 Z" />
-        <path android:fillColor="#EEF1F5" android:strokeColor="#B9C0CC" android:strokeWidth="2.4" android:pathData="M33,18 H53 A31,31 0 0 1 84,49 V49 A31,31 0 0 1 53,80 H33 A31,31 0 0 1 2,49 V49 A31,31 0 0 1 33,18 Z" />
-        <path android:fillColor="#151B27" android:pathData="M24,37 H62 A14,14 0 0 1 62,65 H24 A14,14 0 0 1 24,37 Z" />
-        <path android:fillColor="#FFA01E" android:pathData="M23,51 a4,5.5 0 1 0 8,0 a4,5.5 0 1 0 -8,0 Z" />
-        <path android:fillColor="#FFA01E" android:pathData="M55,51 a4,5.5 0 1 0 8,0 a4,5.5 0 1 0 -8,0 Z" />
-        <path android:strokeColor="#B9C0CC" android:strokeWidth="7" android:pathData="M74,63 A11,13 0 0 1 96,63" />
-        <path android:strokeColor="#EEF1F5" android:strokeWidth="4" android:pathData="M74,63 A11,13 0 0 1 96,63" />
-        <path android:fillColor="#E07E00" android:pathData="M73,63 H93 A7,7 0 0 1 100,70 V89 A7,7 0 0 1 93,96 H73 A7,7 0 0 1 66,89 V70 A7,7 0 0 1 73,63 Z" />
-        <path android:fillColor="#FFA01E" android:pathData="M73,63 H93 A7,7 0 0 1 100,70 V84 A7,7 0 0 1 93,91 H73 A7,7 0 0 1 66,84 V70 A7,7 0 0 1 73,63 Z" />
-        <path android:fillColor="#111827" android:pathData="M79.4,75 a3.6,3.6 0 1 0 7.2,0 a3.6,3.6 0 1 0 -7.2,0 Z" />
-        <path android:strokeColor="#111827" android:strokeWidth="3.4" android:strokeLineCap="round" android:pathData="M83,75 V83" />
-    </group>
-</vector>
+<!-- 금고냥: HackNyang's own mascot picture (2026-12-13) on the same navy as the icon background. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/mascot"
+    android:inset="22dp" />
