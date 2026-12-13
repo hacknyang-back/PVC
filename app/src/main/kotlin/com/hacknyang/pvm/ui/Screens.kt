@@ -480,8 +480,8 @@ private fun StepRow(number: Int, title: String, detail: String, first: Boolean =
     Column {
         if (!first) HorizontalDivider(Modifier.padding(start = 68.dp), color = MaterialTheme.colorScheme.outlineVariant)
         Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 18.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(36.dp).background(Brand.Night, CircleShape), contentAlignment = Alignment.Center) {
-                Text("$number", color = Brand.Accent, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp)
+            Box(Modifier.size(36.dp).background(MaterialTheme.colorScheme.primaryContainer, CircleShape), contentAlignment = Alignment.Center) {
+                Text("$number", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp)
             }
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {

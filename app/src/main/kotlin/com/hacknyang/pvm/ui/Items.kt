@@ -453,14 +453,20 @@ private fun Labeled(label: String, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun SmallButton(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    OutlinedButton(
+private fun SmallButton(text: String, modifier: Modifier = Modifier, icon: androidx.compose.ui.graphics.vector.ImageVector? = null, onClick: () -> Unit) {
+    // A soft tonal pill: lighter than the outlined boxes, still a clear target for older hands.
+    FilledTonalButton(
         onClick,
-        modifier.heightIn(min = 52.dp),
-        shape = RoundedCornerShape(14.dp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
-        colors = ButtonDefaults.outlinedButtonColors(containerColor = MaterialTheme.colorScheme.surface),
-    ) { Text(text, fontWeight = FontWeight.Bold) }
+        modifier.heightIn(min = 46.dp),
+        shape = RoundedCornerShape(50),
+        colors = ButtonDefaults.filledTonalButtonColors(containerColor = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.primary),
+    ) {
+        if (icon != null) {
+            Icon(icon, null, Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
+        }
+        Text(text, fontWeight = FontWeight.SemiBold)
+    }
 }
 
 /**
@@ -789,8 +795,8 @@ internal fun ItemEditScreen(model: AppModel, screen: Screen.ItemEdit) {
                 if (shown) FieldKind.PASSWORD_SHOWN else FieldKind.PASSWORD_HIDDEN,
             ) { draft.password = it }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SmallButton(stringResource(if (shown) R.string.item_hide else R.string.item_show), Modifier.weight(1f)) { shown = !shown }
-                SmallButton(stringResource(R.string.gen_action), Modifier.weight(1f)) { generating = true }
+                SmallButton(stringResource(if (shown) R.string.item_hide else R.string.item_show), Modifier.weight(1f), if (shown) LineIcons.EyeOff else LineIcons.Eye) { shown = !shown }
+                SmallButton(stringResource(R.string.gen_action), Modifier.weight(1f), LineIcons.Sparkle) { generating = true }
             }
         }
         if (more) {
@@ -801,7 +807,7 @@ internal fun ItemEditScreen(model: AppModel, screen: Screen.ItemEdit) {
                     badTotp = false
                 }
                 Text(stringResource(R.string.item_totp_key_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                SmallButton(stringResource(R.string.qr_action), Modifier.fillMaxWidth()) { scanning = true }
+                SmallButton(stringResource(R.string.qr_action), Modifier.fillMaxWidth(), LineIcons.Search) { scanning = true }
                 qrMessage?.let { if (it == R.string.qr_done) Info(stringResource(it)) else Warning(stringResource(it)) }
                 if (badTotp) Warning(stringResource(R.string.item_totp_key_bad))
             }
