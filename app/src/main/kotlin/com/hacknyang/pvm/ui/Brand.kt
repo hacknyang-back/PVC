@@ -48,7 +48,7 @@ object Brand {
     val Ink = Color(0xFF1A2030)
     val Slate = Color(0xFF5F6778)
     val Line = Color(0xFFE8EBF1)
-    val Page = Color(0xFFF4F6F9)
+    val Page = Color(0xFFEBF0F7)
     val Card = Color.White
 
     val Danger = Color(0xFFC62F2F)
