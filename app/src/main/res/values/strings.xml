@@ -462,4 +462,12 @@
     <string name="gen_readable">소리 내어 읽기 쉬운 단어를 이어 붙여요. 다른 기기에 보고 입력할 때 좋아요.</string>
     <string name="gen_words">단어 %1$d개</string>
     <string name="gen_copy">복사하기</string>
-    <string name="gen_not_saved">여기서 만든 비밀번호는 어디에도 저장되지 않아요. 복사해서 쓰거나, 항목을 고칠 때 비밀번호 칸 아래 \'만들기\'를 누르세요.</string></resources>
+    <string name="gen_not_saved">여기서 만든 비밀번호는 어디에도 저장되지 않아요. 복사해서 쓰거나, 항목을 고칠 때 비밀번호 칸 아래 \'만들기\'를 누르세요.</string>    <string name="health_title">비밀번호 점검</string>
+    <string name="health_weak">약한 비밀번호</string>
+    <string name="health_reused">겹치는 비밀번호</string>
+    <string name="health_old">1년 넘게 그대로</string>
+    <string name="health_body">로그인, 기기, 와이파이 비밀번호 %1$d개를 이 폰 안에서 살펴봤어요. 비밀번호는 밖으로 나가지 않아요. 숫자를 누르면 해당 항목이 보여요.</string>
+    <string name="health_none">점검할 로그인 비밀번호가 아직 없어요. 현관문이나 카드 비밀번호처럼 원래 짧은 번호는 점검하지 않아요.</string>
+    <string name="health_weak_hint">짧거나 흔한 비밀번호예요. 항목을 눌러 \'만들기\'로 새 비밀번호를 만들고 사이트에서도 바꿔 주세요.</string>
+    <string name="health_reused_hint">한 곳이 털리면 같은 비밀번호를 쓰는 다른 곳도 위험해요. 하나씩 다른 비밀번호로 바꿔 주세요.</string>
+    <string name="health_old_hint">오래된 비밀번호는 모르는 사이에 새어 나갔을 수 있어요. 중요한 곳부터 바꿔 주세요.</string></resources>

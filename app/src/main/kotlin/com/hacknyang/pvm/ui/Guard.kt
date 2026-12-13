@@ -2,6 +2,7 @@ package com.hacknyang.pvm.ui
 
 import android.content.Context
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -41,6 +42,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.hacknyang.pvm.R
+import com.hacknyang.pvm.policy.PasswordHealth
+import com.hacknyang.pvm.domain.VaultItem
 import com.hacknyang.pvm.keys.KeystoreDeviceKey
 import org.json.JSONObject
 
@@ -209,7 +212,7 @@ private val techCards = listOf(
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun GuardScreen(model: AppModel, status: SecurityStatus, record: GuardRecord?, appVersion: String) {
+internal fun GuardScreen(model: AppModel, status: SecurityStatus, record: GuardRecord?, appVersion: String, health: PasswordHealth.Report) {
     var showNames by remember { mutableStateOf(false) }
     BackHandler { model.goHome() }
     Page(
@@ -228,6 +231,10 @@ internal fun GuardScreen(model: AppModel, status: SecurityStatus, record: GuardR
             }
         },
     ) {
+        // 0. The passwords themselves, checked on the phone.
+        SectionTitle(stringResource(R.string.health_title))
+        HealthSection(model, health)
+
         // 1. This phone, now.
         SectionTitle(stringResource(R.string.guard_now_title))
         SmallGrey(stringResource(R.string.guard_now_body))
@@ -349,5 +356,65 @@ private fun StatusCard(status: SecurityStatus, showNames: Boolean) {
             home.changedSinceBackup -> StatusRow(false, stringResource(R.string.backup_status_changed, last), null, showNames)
             else -> StatusRow(true, stringResource(R.string.backup_status_ok, last), null, showNames)
         }
+    }
+}
+
+private enum class HealthKind { WEAK, REUSED, OLD }
+
+/**
+ * Three counts side by side: weak, reused and old passwords. A count of zero shows a check; tapping
+ * a count lists those items, and tapping one opens it to change the password.
+ */
+@Composable
+private fun HealthSection(model: AppModel, health: PasswordHealth.Report) {
+    var open by rememberSaveable { mutableStateOf<HealthKind?>(null) }
+    if (health.checked == 0) {
+        SmallGrey(stringResource(R.string.health_none))
+        return
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        for ((kind, count, label) in listOf(
+            Triple(HealthKind.WEAK, health.weak.size, R.string.health_weak),
+            Triple(HealthKind.REUSED, health.reusedCount, R.string.health_reused),
+            Triple(HealthKind.OLD, health.old.size, R.string.health_old),
+        )) {
+            val bad = count > 0
+            val tint = if (bad) Brand.Danger else Brand.Good
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, if (open == kind) tint else MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier.weight(1f).clickable(enabled = bad, role = Role.Button) { open = if (open == kind) null else kind },
+            ) {
+                Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("$count", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = if (bad) tint else MaterialTheme.colorScheme.onSurface)
+                        Spacer(Modifier.weight(1f))
+                        Icon(if (bad) LineIcons.Alert else LineIcons.Check, null, Modifier.size(18.dp), tint = tint)
+                    }
+                    Text(stringResource(label), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+    }
+    val list: List<VaultItem> = when (open) {
+        HealthKind.WEAK -> health.weak
+        HealthKind.REUSED -> health.reused.flatten()
+        HealthKind.OLD -> health.old
+        null -> emptyList()
+    }
+    if (list.isNotEmpty()) {
+        SeriesCard {
+            list.forEachIndexed { i, item ->
+                SeriesRow(LineIcons.Key, item.title, item.username.ifEmpty { null }, first = i == 0, chevron = true) { model.openItem(item) }
+            }
+        }
+        SmallGrey(stringResource(when (open) {
+            HealthKind.WEAK -> R.string.health_weak_hint
+            HealthKind.REUSED -> R.string.health_reused_hint
+            else -> R.string.health_old_hint
+        }))
+    } else {
+        SmallGrey(stringResource(R.string.health_body, health.checked))
     }
 }

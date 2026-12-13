@@ -151,7 +151,7 @@ sealed interface Screen {
     data object Damaged : Screen
     class Home(val summary: HomeSummary) : Screen
     class Settings(val status: SecurityStatus) : Screen
-    class Guard(val status: SecurityStatus, val record: GuardRecord?, val appVersion: String) : Screen
+    class Guard(val status: SecurityStatus, val record: GuardRecord?, val appVersion: String, val health: com.hacknyang.pvm.policy.PasswordHealth.Report) : Screen
 
     /** First step of "change the vault password": the current one. */
     data object CurrentPassword : Screen
@@ -702,7 +702,8 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         } catch (e: Exception) {
             "?"
         }
-        show(Screen.Guard(status, GuardRecord.load(app), version))
+        val health = com.hacknyang.pvm.policy.PasswordHealth.check(session.data().items, java.time.Instant.now())
+        show(Screen.Guard(status, GuardRecord.load(app), version, health))
     }
 
     /** Worker thread. Reads the state as the system reports it; nothing is guessed. */
