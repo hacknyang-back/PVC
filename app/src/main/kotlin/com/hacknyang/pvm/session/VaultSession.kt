@@ -277,6 +277,15 @@ class VaultSession(
         commit(data.withItems(data.items.filter { it.id != item.id } + next))
     }
 
+    /** Adds many new items in one save (an import). Items whose id already exists are skipped. */
+    fun addItems(items: List<VaultItem>, now: Instant = Instant.ofEpochMilli(this.now())) {
+        if (items.isEmpty()) return
+        val data = data()
+        val ids = data.items.map { it.id }.toSet()
+        val fresh = items.filter { it.id !in ids && it.title.isNotBlank() }.map { it.copy(createdAt = now, modifiedAt = now, history = emptyList(), trashedAt = null) }
+        commit(data.withItems(data.items + fresh))
+    }
+
     fun setFavorite(id: UUID, favorite: Boolean) = change(id) { it.copy(favorite = favorite) }
 
     /** The trash is never emptied automatically. */

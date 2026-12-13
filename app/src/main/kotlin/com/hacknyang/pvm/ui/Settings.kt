@@ -77,6 +77,7 @@ internal fun SettingsScreen(model: AppModel, status: SecurityStatus) {
     var askBioOff by remember { mutableStateOf(false) }
     var askNewCard by remember { mutableStateOf(false) }
     var backupIntro by remember { mutableStateOf(false) }
+    var askImport by remember { mutableStateOf(false) }
     var ask by remember { mutableStateOf<RestoreAsk?>(null) }
     BackHandler { model.goHome() }
     Page(
@@ -154,6 +155,7 @@ internal fun SettingsScreen(model: AppModel, status: SecurityStatus) {
         SeriesCard(title = stringResource(R.string.settings_restore)) {
             ActionRow(LineIcons.Shield, stringResource(R.string.practice_action), model, first = true) { ask = RestoreAsk.PRACTICE }
             ActionRow(LineIcons.Restore, stringResource(R.string.restore_over_action), model) { ask = RestoreAsk.RESTORE }
+            ActionRow(LineIcons.Download, stringResource(R.string.import_action), model) { askImport = true }
         }
         if (status.hasArchive) {
             SeriesCard(title = stringResource(R.string.archive_kept_line)) {
@@ -215,6 +217,14 @@ internal fun SettingsScreen(model: AppModel, status: SecurityStatus) {
                 }
             },
             dismissButton = { TextButton({ ask = null }) { Text(stringResource(R.string.action_cancel)) } },
+        )
+    } else if (askImport) {
+        AlertDialog(
+            onDismissRequest = { askImport = false },
+            title = { Text(stringResource(R.string.import_action)) },
+            text = { Text(stringResource(R.string.import_intro)) },
+            confirmButton = { TextButton({ askImport = false; model.startImport() }) { Text(stringResource(R.string.restore_pick_file)) } },
+            dismissButton = { TextButton({ askImport = false }) { Text(stringResource(R.string.action_cancel)) } },
         )
     } else if (backupIntro) {
         AlertDialog(
@@ -328,5 +338,32 @@ private fun IconsRow() {
             first = true,
             trailing = { androidx.compose.material3.Switch(checked = on, onCheckedChange = null) },
         ) { SiteIcons.setEnabled(!on) }
+    }
+}
+
+/** What a moved-in list holds, before anything is added; then what was added. */
+@Composable
+internal fun ImportScreen(model: AppModel, screen: Screen.ImportPreview) {
+    BackHandler { if (screen.done) model.goHome() else model.cancelImport() }
+    Page(
+        stringResource(R.string.import_action),
+        busy = model.busy,
+        bottom = {
+            if (screen.done) {
+                BigButton(stringResource(R.string.action_done)) { model.goHome() }
+            } else {
+                BigButton(stringResource(R.string.import_go, screen.count), enabled = !model.busy && screen.count > 0) { model.importApproved() }
+                QuietButton(stringResource(R.string.action_cancel), enabled = !model.busy) { model.cancelImport() }
+            }
+        },
+    ) {
+        if (screen.done) {
+            Body(stringResource(R.string.import_done, screen.count))
+        } else {
+            Body(stringResource(R.string.import_found, screen.fileName, screen.count))
+            if (screen.duplicates > 0) Body(stringResource(R.string.import_duplicates, screen.duplicates))
+            if (screen.skipped > 0) Body(stringResource(R.string.import_skipped, screen.skipped))
+        }
+        Warning(stringResource(R.string.import_delete_file))
     }
 }

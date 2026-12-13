@@ -73,6 +73,7 @@ enum class Notice {
     RESTORE_READ,
     PRINT_FAILED,
     PICKER_MISSING,
+    IMPORT_NOT_LIST,
     UNEXPECTED,
 }
 
@@ -161,6 +162,7 @@ sealed interface Screen {
 
     /** The "만들기" tab. Nothing it makes is stored. */
     data object Generator : Screen
+    data class ImportPreview(val fileName: String, val count: Int, val skipped: Int, val duplicates: Int, val done: Boolean = false) : Screen
 
     /** [original] null means a new item of [kind]. */
     class ItemEdit(val original: VaultItem?, val kind: ItemKind) : Screen {
@@ -519,6 +521,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
             if (bioAvailable()) return Screen.BioOffer(BioReason.CHANGED)
         }
         bioSlotDead = false
+        importPreview()?.let { return it }
         return home()
     }
 
@@ -901,11 +904,17 @@ class AppModel(app: Application) : AndroidViewModel(app) {
 
     /** The picker closed without a file. */
     fun pickerClosed() {
+        importTicket = false
         pickerTicket = null
     }
 
     /** The picked file is read into memory with a size limit. Nothing is parsed until the card is typed. */
     fun restoreSource(uri: Uri?) {
+        if (importTicket) {
+            importTicket = false
+            importSource(uri)
+            return
+        }
         val ticket = pickerTicket
         pickerTicket = null
         if (uri == null) return
@@ -1282,6 +1291,86 @@ class AppModel(app: Application) : AndroidViewModel(app) {
                 main.post { if (epoch == started) news = result }
             }
         }.start()
+    }
+
+    // --- moving in from other apps (CSV lists from Chrome, Samsung Internet, Firefox, Bitwarden, ...) ---
+
+    private class ImportJob(val bytes: ByteArray, val fileName: String, val at: Long) {
+        var items: List<VaultItem> = emptyList()
+    }
+
+    @Volatile private var importTicket = false
+    @Volatile private var importJob: ImportJob? = null
+
+    fun startImport() {
+        notice = null
+        importTicket = true
+        if (openBackupFrom?.invoke() != true) {
+            importTicket = false
+            notice = Notice.RESTORE_READ
+        }
+    }
+
+    /** The picker locked the vault; the file is only read here and opened after the next unlock. */
+    private fun importSource(uri: Uri?) {
+        if (uri == null) return
+        Thread {
+            val resolver = getApplication<Application>().contentResolver
+            val limit = 5 * 1024 * 1024
+            val bytes = try {
+                resolver.openInputStream(uri)?.use { input ->
+                    val out = ByteArrayOutputStream()
+                    val chunk = ByteArray(64 * 1024)
+                    while (out.size() <= limit) {
+                        val n = input.read(chunk)
+                        if (n < 0) break
+                        out.write(chunk, 0, n)
+                    }
+                    out.toByteArray()
+                }
+            } catch (e: Exception) {
+                null
+            }
+            if (bytes != null && bytes.isNotEmpty() && bytes.size <= limit) importJob = ImportJob(bytes, placeName(uri), SystemClock.elapsedRealtime())
+        }.start()
+    }
+
+    /** Worker thread, right after an unlock: a waiting list is opened and shown before anything is added. */
+    private fun importPreview(): Screen? {
+        val job = importJob ?: return null
+        if (SystemClock.elapsedRealtime() - job.at > 10 * 60 * 1000) {
+            dropImport()
+            return null
+        }
+        return try {
+            val text = String(job.bytes, Charsets.UTF_8)
+            val result = com.hacknyang.pvm.policy.CsvImport.read(text, session.data().items)
+            job.bytes.fill(0)
+            job.items = result.items
+            Screen.ImportPreview(job.fileName, result.items.size, result.skipped, result.duplicates)
+        } catch (e: Exception) {
+            dropImport()
+            notice = Notice.IMPORT_NOT_LIST
+            null
+        }
+    }
+
+    fun importApproved() = work {
+        val job = importJob ?: return@work { goHome() }
+        session.addItems(job.items)
+        val done = Screen.ImportPreview(job.fileName, job.items.size, 0, 0, done = true)
+        dropImport()
+        show(done)
+    }
+
+    fun dropImport() {
+        importJob?.let { it.bytes.fill(0); it.items = emptyList() }
+        importJob = null
+    }
+
+    fun cancelImport() {
+        dropImport()
+        goHome()
     }
 
     override fun onCleared() {

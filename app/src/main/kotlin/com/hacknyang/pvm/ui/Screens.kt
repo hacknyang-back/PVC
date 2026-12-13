@@ -72,6 +72,7 @@ fun App(model: AppModel) {
         is Screen.Settings -> SettingsScreen(model, screen.status)
         is Screen.Guard -> GuardScreen(model, screen.status, screen.record, screen.appVersion, screen.health)
         is Screen.Generator -> GeneratorScreen(model)
+        is Screen.ImportPreview -> ImportScreen(model, screen)
         Screen.CurrentPassword -> CurrentPasswordScreen(model, remainingSeconds(model.waitUntilElapsed)) { WaitBox(it) }
         is Screen.ItemView -> ItemViewScreen(model, screen.item)
         is Screen.ItemEdit -> ItemEditScreen(model, screen)
@@ -123,6 +124,7 @@ private fun noticeText(model: AppModel): String? = when (model.notice) {
     Notice.RESTORE_TOO_LARGE -> stringResource(R.string.restore_error_too_large)
     Notice.RESTORE_READ -> stringResource(R.string.restore_error_read)
     Notice.PRINT_FAILED -> stringResource(R.string.card_print_failed)
+    Notice.IMPORT_NOT_LIST -> stringResource(R.string.import_not_list)
     Notice.PICKER_MISSING -> stringResource(R.string.sync_picker_failed)
     Notice.UNEXPECTED -> stringResource(R.string.error_unexpected, model.noticeDetail)
 }

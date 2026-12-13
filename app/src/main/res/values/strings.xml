@@ -538,4 +538,14 @@
     <string name="qr_done">QR 코드에서 2단계 인증 키를 넣었어요. 저장하면 코드가 보여요.</string>
     <string name="qr_not_otp">2단계 인증 QR 코드가 아니에요. 사이트의 2단계 인증 설정 화면에 나온 QR 코드를 찍어 주세요.</string>
     <string name="qr_migration">구글 OTP의 \'계정 내보내기\' QR 코드는 아직 못 읽어요. 사이트에서 나온 QR 코드를 찍어 주세요.</string>
+    <string name="action_done">완료</string>
+    <string name="import_action">다른 앱에서 옮겨오기</string>
+    <string name="import_intro">크롬, 삼성 인터넷, 엣지, 파이어폭스, 비트워든, 1Password, 라스트패스에서 내보낸 CSV 파일을 고르세요. 파일을 고르면 금고가 잠기고, 다시 열면 무엇을 옮길지 먼저 보여 드려요. 삼성 패스의 암호화된 내보내기 파일(.spass)은 아직 못 읽어요.</string>
+    <string name="import_found">%1$s 에서 옮길 항목 %2$d개를 찾았어요.</string>
+    <string name="import_duplicates">이미 금고에 같은 것이 있는 %1$d개는 건너뛰어요.</string>
+    <string name="import_skipped">비밀번호가 없거나 읽을 수 없는 %1$d줄은 건너뛰어요.</string>
+    <string name="import_go">%1$d개 옮기기</string>
+    <string name="import_done">%1$d개를 금고에 옮겼어요.</string>
+    <string name="import_delete_file">CSV 파일은 비밀번호가 그대로 보이는 파일이에요. 옮긴 뒤에는 꼭 지워 주세요(휴지통도 비우기).</string>
+    <string name="import_not_list">비밀번호 목록 CSV 파일이 아니에요. 다른 앱의 \'비밀번호 내보내기\'로 만든 파일을 골라 주세요.</string>
 </resources>
