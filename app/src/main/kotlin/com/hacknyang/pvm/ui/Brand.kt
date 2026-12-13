@@ -29,9 +29,11 @@ object Brand {
     val NightRaised = Color(0xFF1C2537)
 
     /** The accent as light: eyes, glow, accents on the dark band. */
-    val Accent = Color(0xFFFF8A1F)
+    val Accent = Color(0xFFFFA01E)
 
     /** The accent as ink on white: buttons and links. 4.5:1 against white. */
+    /** The underside of amber shapes: the padlock body. */
+    val AccentShade = Color(0xFFE07E00)
     val AccentDeep = Color(0xFFC45800)
     val AccentMist = Color(0xFFFFF3E8)
 
@@ -46,69 +48,64 @@ object Brand {
     val Good = Color(0xFF167A4F)
 
     // Robot head
-    internal val Helmet = Color(0xFFC3C9D4)
-    internal val HelmetShade = Color(0xFF9BA3B3)
+    internal val Helmet = Color(0xFFEEF1F5)
+    internal val HelmetShade = Color(0xFFB9C0CC)
     internal val Visor = Color(0xFF151B27)
 }
 
 /**
- * 금고냥 himself: the series' flat robot cat (grey helmet, dark visor, two round eyes in the accent
- * colour) with this product's badge, a padlock, at the lower right. Drawn, not an image, so it is
- * sharp at every size and costs no file.
+ * 금고냥 himself, drawn after HackNyang's reference card (2026-12-13): a pale robot cat head, wider than
+ * tall, with tall ears lined in amber, a black visor and two round amber eyes, and a standing
+ * padlock at the lower right. Flat colours with one shade and one highlight; no 3D. Drawn, not an
+ * image, so it is sharp at every size and costs no file.
  */
 @Composable
 fun Mascot(size: Dp, modifier: Modifier = Modifier, badge: Boolean = true) {
     Canvas(modifier.size(size)) {
         val s = this.size.width / 100f
         fun p(x: Float, y: Float) = Offset(x * s, y * s)
+        fun tri(a: Offset, b: Offset, c: Offset) = Path().apply { moveTo(a.x, a.y); lineTo(b.x, b.y); lineTo(c.x, c.y); close() }
+        val edge = Stroke(width = 2.4f * s, join = StrokeJoin.Round)
 
-        // Ears, with the accent inside.
-        for (left in listOf(true, false)) {
-            val m = if (left) 1f else -1f
-            val cx = if (left) 0f else 100f
-            val outer = Path().apply {
-                moveTo((cx + m * 8f) * s, 46f * s)
-                lineTo((cx + m * 14f) * s, 4f * s)
-                lineTo((cx + m * 44f) * s, 26f * s)
-                close()
-            }
-            drawPath(outer, Brand.HelmetShade)
-            val inner = Path().apply {
-                moveTo((cx + m * 17f) * s, 36f * s)
-                lineTo((cx + m * 20f) * s, 15f * s)
-                lineTo((cx + m * 36f) * s, 26f * s)
-                close()
-            }
+        // Ears: pale, outlined, amber inside.
+        val ears = listOf(
+            tri(p(6f, 42f), p(11f, 1f), p(46f, 25f)) to tri(p(12.5f, 33f), p(15f, 8f), p(38f, 24f)),
+            tri(p(80f, 42f), p(75f, 1f), p(40f, 25f)) to tri(p(73.5f, 33f), p(71f, 8f), p(48f, 24f)),
+        )
+        for ((outer, inner) in ears) {
+            drawPath(outer, Brand.Helmet)
+            drawPath(outer, Brand.HelmetShade, style = edge)
             drawPath(inner, Brand.Accent)
         }
-        // Helmet: lighter on top, a flat shade below, no gradients.
-        drawRoundRect(Brand.HelmetShade, p(6f, 22f), Size(88f * s, 66f * s), CornerRadius(30f * s))
-        drawRoundRect(Brand.Helmet, p(6f, 20f), Size(88f * s, 62f * s), CornerRadius(30f * s))
-        // Visor
-        drawRoundRect(Brand.Visor, p(14f, 38f), Size(72f * s, 30f * s), CornerRadius(15f * s))
+        // Head: one shade underneath, the pale face on top, a soft highlight at the upper left.
+        drawRoundRect(Brand.HelmetShade, p(2f, 20f), Size(82f * s, 66f * s), CornerRadius(32f * s))
+        drawRoundRect(Brand.Helmet, p(2f, 18f), Size(82f * s, 62f * s), CornerRadius(31f * s))
+        drawRoundRect(Brand.HelmetShade, p(2f, 18f), Size(82f * s, 62f * s), CornerRadius(31f * s), style = edge)
+        drawOval(Color.White.copy(alpha = 0.75f), p(14f, 22f), Size(26f * s, 9f * s))
+        // Visor, with a faint gloss line.
+        drawRoundRect(Brand.Visor, p(10f, 37f), Size(66f * s, 28f * s), CornerRadius(14f * s))
+        drawLine(Color.White.copy(alpha = 0.10f), p(20f, 40.5f), p(66f, 40.5f), 1.6f * s, StrokeCap.Round)
         // Eyes: a soft glow, a solid disc, one highlight.
-        for (x in listOf(34f, 66f)) {
-            drawCircle(Brush.radialGradient(listOf(Brand.Accent.copy(alpha = 0.45f), Color.Transparent), p(x, 53f), 13f * s), 13f * s, p(x, 53f))
-            drawCircle(Brand.Accent, 8.5f * s, p(x, 53f))
-            drawCircle(Color.White.copy(alpha = 0.85f), 2.2f * s, p(x - 2.5f, 50.5f))
+        for (x in listOf(28f, 58f)) {
+            drawCircle(Brush.radialGradient(listOf(Brand.Accent.copy(alpha = 0.5f), Color.Transparent), p(x, 51f), 15f * s), 15f * s, p(x, 51f))
+            drawOval(Brand.Accent, p(x - 9.5f, 40.5f), Size(19f * s, 21f * s))
+            drawCircle(Color.White.copy(alpha = 0.9f), 2.6f * s, p(x - 3.5f, 46.5f))
         }
         if (badge) {
-            // Padlock badge, overlapping the lower right like the series badges.
-            drawCircle(Brand.Night, 19f * s, p(80f, 80f))
-            drawCircle(Brand.Accent, 16f * s, p(80f, 80f))
-            drawArc(
-                Color.White, 180f, 180f, false, p(74f, 66.5f), Size(12f * s, 13f * s),
-                style = Stroke(width = 3f * s, cap = StrokeCap.Round),
-            )
-            drawLine(Color.White, p(74f, 73f), p(74f, 75f), 3f * s, StrokeCap.Round)
-            drawLine(Color.White, p(86f, 73f), p(86f, 75f), 3f * s, StrokeCap.Round)
-            drawRoundRect(Color.White, p(70.5f, 74f), Size(19f * s, 15f * s), CornerRadius(3f * s))
-            drawCircle(Brand.Accent, 2.2f * s, p(80f, 80f))
-            drawLine(Brand.Accent, p(80f, 80f), p(80f, 85f), 2.2f * s, StrokeCap.Round)
+            // A standing padlock at the lower right: silver shackle, amber body, dark keyhole.
+            val line = Stroke(width = 1.6f * s)
+            drawArc(Brand.HelmetShade, 180f, 180f, false, p(74f, 50f), Size(22f * s, 26f * s), style = Stroke(width = 7f * s, cap = StrokeCap.Butt))
+            drawArc(Brand.Helmet, 180f, 180f, false, p(74f, 50f), Size(22f * s, 26f * s), style = Stroke(width = 4f * s, cap = StrokeCap.Butt))
+            drawRect(Brand.HelmetShade, p(70.5f, 62f), Size(7f * s, 4f * s))
+            drawRect(Brand.HelmetShade, p(92.5f, 62f), Size(7f * s, 4f * s))
+            drawRoundRect(Brand.AccentShade, p(66f, 63f), Size(34f * s, 33f * s), CornerRadius(7f * s))
+            drawRoundRect(Brand.Accent, p(66f, 63f), Size(34f * s, 28f * s), CornerRadius(7f * s))
+            drawRoundRect(Brand.AccentShade, p(66f, 63f), Size(34f * s, 33f * s), CornerRadius(7f * s), style = line)
+            drawCircle(Brand.Night, 3.6f * s, p(83f, 75f))
+            drawLine(Brand.Night, p(83f, 75f), p(83f, 83f), 3.4f * s, StrokeCap.Round)
         }
     }
 }
-
 /** The series paw, filled. */
 @Composable
 fun Paw(size: Dp, color: Color, modifier: Modifier = Modifier) {
