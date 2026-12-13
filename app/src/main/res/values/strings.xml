@@ -517,4 +517,7 @@
     <string name="breach_found">유출된 적 있는 비밀번호 %1$d개</string>
     <string name="breach_times">유출 목록에서 %1$,d번 발견</string>
     <string name="breach_found_hint">이 비밀번호는 다른 사람도 알 수 있어요. 눌러서 열고 새 비밀번호로 바꿔 주세요.</string>
+    <string name="icons_title">사이트 아이콘 보기</string>
+    <string name="icons_off">꺼져 있어요. 켜면 목록에 사이트 아이콘이 보여요.</string>
+    <string name="icons_on">켜져 있어요. 아이콘은 각 사이트에서 직접 받아요. 사이트는 아이콘을 받아 갔다는 것만 알 수 있고, 아이디와 비밀번호는 보내지 않아요.</string>
 </resources>

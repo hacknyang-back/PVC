@@ -1,5 +1,7 @@
 package com.hacknyang.pvm.ui
 
+import androidx.compose.foundation.border
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.BorderStroke
@@ -848,6 +850,19 @@ internal fun TrashScreen(model: AppModel, items: List<VaultItem>) {
 /** The first letter of the name in a soft square of the accent: lets the eye find a row before reading it. */
 @Composable
 private fun Monogram(item: VaultItem) {
+    val domain = if (SiteIcons.enabled.value && item.kind == ItemKind.LOGIN) com.hacknyang.pvm.policy.SiteMatch.domainOf(item) else null
+    androidx.compose.runtime.LaunchedEffect(domain) { SiteIcons.request(domain) }
+    val icon = domain?.let { SiteIcons.icons[it.lowercase()] }
+    if (icon != null) {
+        Box(
+            Modifier.size(42.dp).background(androidx.compose.ui.graphics.Color.White, RoundedCornerShape(12.dp))
+                .then(androidx.compose.ui.Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp))),
+            contentAlignment = Alignment.Center,
+        ) {
+            androidx.compose.foundation.Image(icon, null, Modifier.size(26.dp))
+        }
+        return
+    }
     val letter = item.title.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "?"
     Box(
         Modifier.size(42.dp).background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(12.dp)),

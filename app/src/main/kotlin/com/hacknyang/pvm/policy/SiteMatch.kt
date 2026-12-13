@@ -52,7 +52,7 @@ object SiteMatch {
     }
 
     /** The domain an item stands for: its address, or a known service by its name. */
-    private fun domainOf(item: VaultItem): String? =
+    fun domainOf(item: VaultItem): String? =
         item.url.takeIf { it.isNotBlank() }?.let { registrable(host(it)) }?.takeIf { it.contains('.') }
             ?: KNOWN[item.title.trim()]?.first
 

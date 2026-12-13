@@ -130,6 +130,7 @@ internal fun SettingsScreen(model: AppModel, status: SecurityStatus) {
             SeriesRow(LineIcons.Shield, stringResource(R.string.guard_title), detail = stringResource(R.string.guard_entry_line), first = true, enabled = !model.busy, chevron = true) { model.openGuard() }
         }
         AutofillRow(model)
+        IconsRow()
         SeriesCard(title = stringResource(R.string.settings_lock)) {
             ActionRow(LineIcons.Key, stringResource(R.string.change_action), model, first = true) { model.openChangePassword() }
             if (home.bioOn) {
@@ -312,5 +313,20 @@ private fun SyncRow(model: AppModel) {
             confirmButton = { TextButton({ askStop = false; model.stopSync() }) { Text(stringResource(R.string.sync_stop)) } },
             dismissButton = { TextButton({ askStop = false }) { Text(stringResource(R.string.action_cancel)) } },
         )
+    }
+}
+
+/** Site icons are off until turned on here; the line says exactly what is fetched and from where. */
+@Composable
+private fun IconsRow() {
+    val on = SiteIcons.enabled.value
+    SeriesCard {
+        SeriesRow(
+            LineIcons.Box,
+            stringResource(R.string.icons_title),
+            detail = stringResource(if (on) R.string.icons_on else R.string.icons_off),
+            first = true,
+            trailing = { androidx.compose.material3.Switch(checked = on, onCheckedChange = null) },
+        ) { SiteIcons.setEnabled(!on) }
     }
 }

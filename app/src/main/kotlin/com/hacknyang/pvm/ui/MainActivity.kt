@@ -60,6 +60,7 @@ class MainActivity : FragmentActivity() {
         window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
         // The header band is dark: light status bar icons on it.
         enableEdgeToEdge(statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
+        SiteIcons.init(applicationContext)
         model.prompter = prompter
         model.saveBackupTo = savePicker
         model.openBackupFrom = openPicker
