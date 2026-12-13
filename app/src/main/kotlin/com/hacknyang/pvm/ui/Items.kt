@@ -595,7 +595,7 @@ internal fun ItemViewScreen(model: AppModel, item: VaultItem) {
                 }
                 if (hasUrl) FieldRow(stringResource(R.string.item_url), item.url, first = !hasUser && !hasPassword, onCopy = null)
             }
-            Text(stringResource(R.string.item_tap_to_copy), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 6.dp))
+            Text(stringResource(R.string.item_tap_to_copy), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 6.dp))
         }
         if (item.totp.isNotEmpty()) TotpCard(model, item)
         // The site's own "change password" page, by the standard /.well-known/change-password address.

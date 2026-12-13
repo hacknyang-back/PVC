@@ -140,5 +140,7 @@ object LineIcons {
     val Clock = icon("clock", "M12 3a9 9 0 1 0 0.01 0", "M12 7v5l3.5 2")
     val Sparkle = icon("sparkle", "M12 3v4", "M12 17v4", "M3 12h4", "M17 12h4", "M6 6l2.5 2.5", "M15.5 15.5L18 18", "M6 18l2.5 -2.5", "M15.5 8.5L18 6")
     val Logout = icon("logout", "M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-4", "M10 8l-4 4l4 4", "M6 12h10")
+    val Import = icon("import", "M10 4H6a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h4", "M14 8l4 4l-4 4", "M18 12H8")
+    val Off = icon("off", "M12 3a9 9 0 1 0 0.01 0", "M5.7 5.7l12.6 12.6")
     val Box = icon("box", "M4 7.5L12 4l8 3.5v9L12 20l-8 -3.5z", "M4 7.5L12 11l8 -3.5", "M12 11v9")
 }

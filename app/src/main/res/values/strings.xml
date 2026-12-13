@@ -165,7 +165,7 @@
     <string name="home_strip_backup_changed">마지막 백업 뒤에 바뀐 내용이 있어요. 눌러서 백업하기</string>
     <string name="copied_password">비밀번호를 복사했어요. 30초 뒤에 지우기를 시도해요.</string>
     <string name="copied_username">아이디를 복사했어요. 30초 뒤에 지우기를 시도해요.</string>
-    <string name="item_tap_to_copy">눌러서 복사</string>
+    <string name="item_tap_to_copy">칸을 누르면 복사돼요</string>
     <string name="item_more_fields">주소와 메모 더 적기</string>
     <string name="gen_action">만들기</string>
     <string name="gen_title">안전한 비밀번호 만들기</string>

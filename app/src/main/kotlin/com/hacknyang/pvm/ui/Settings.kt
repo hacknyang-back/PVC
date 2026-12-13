@@ -155,7 +155,7 @@ internal fun SettingsScreen(model: AppModel, status: SecurityStatus) {
         SeriesCard(title = stringResource(R.string.settings_restore)) {
             ActionRow(LineIcons.Shield, stringResource(R.string.practice_action), model, first = true) { ask = RestoreAsk.PRACTICE }
             ActionRow(LineIcons.Restore, stringResource(R.string.restore_over_action), model) { ask = RestoreAsk.RESTORE }
-            ActionRow(LineIcons.Download, stringResource(R.string.import_action), model) { askImport = true }
+            ActionRow(LineIcons.Import, stringResource(R.string.import_action), model) { askImport = true }
         }
         if (status.hasArchive) {
             SeriesCard(title = stringResource(R.string.archive_kept_line)) {
@@ -312,7 +312,7 @@ private fun SyncRow(model: AppModel) {
             }
             SeriesRow(LineIcons.Download, stringResource(R.string.sync_on), detail = detail, first = true, tint = if (sync.ok) Brand.Good else MaterialTheme.colorScheme.error)
             SeriesRow(LineIcons.Swap, stringResource(R.string.sync_change), enabled = !model.busy, chevron = true) { model.startSyncSetup() }
-            SeriesRow(LineIcons.Trash, stringResource(R.string.sync_stop), enabled = !model.busy, chevron = true) { askStop = true }
+            SeriesRow(LineIcons.Off, stringResource(R.string.sync_stop), enabled = !model.busy, chevron = true) { askStop = true }
         }
     }
     if (askStop) {

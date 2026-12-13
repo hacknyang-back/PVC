@@ -3,6 +3,7 @@ package com.hacknyang.pvm.autofill
 import android.app.Activity
 import android.content.Intent
 import android.os.Build
+import androidx.annotation.RequiresApi
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -234,6 +235,8 @@ class PasskeyActivity : FragmentActivity() {
 
     /** After the vault opens: what the request needs from it. */
     private fun opened(): State? {
+        // onCreate already finishes below Android 14; this repeats it so the checker can see it.
+        if (Build.VERSION.SDK_INT < 34) return null
         when (intent.action) {
             ACTION_CREATE -> {
                 val request = newPasskey ?: return State.Refused(R.string.passkey_refused)
@@ -255,6 +258,7 @@ class PasskeyActivity : FragmentActivity() {
     }
 
     /** The passkeys that fit the site, each ready to sign in with one tap. */
+    @RequiresApi(34)
     private fun entries(): List<CredentialEntry> {
         val begin = PendingIntentHandler.retrieveBeginGetCredentialRequest(intent) ?: return emptyList()
         val origin = originOf(begin.callingAppInfo)
