@@ -23,6 +23,7 @@ import app.keemobile.kotpass.models.TimeData
 import app.keemobile.kotpass.models.XmlContext
 import app.keemobile.kotpass.xml.DefaultXmlContentParser
 import app.keemobile.kotpass.xml.XmlContentParser
+import com.hacknyang.pvm.domain.ItemField
 import com.hacknyang.pvm.domain.ItemKind
 import com.hacknyang.pvm.domain.PasswordHistoryEntry
 import com.hacknyang.pvm.domain.VaultItem
@@ -80,11 +81,17 @@ object KdbxBackup {
     const val KEY_KIND = "pvm.kind"
     const val KEY_TRASHED_AT = "pvm.trashedAt"
 
+    /** KeePassXC keeps a two-step key as an otpauth:// URI in a custom field of this name. */
+    const val KEY_OTP = "otp"
+
     val GROUP_NAMES: Map<ItemKind, String> = mapOf(
         ItemKind.LOGIN to "로그인 정보",
         ItemKind.LIFE to "생활 비밀번호",
         ItemKind.DEVICE to "기기",
         ItemKind.NOTE to "비밀 메모",
+        ItemKind.CARD to "카드",
+        ItemKind.IDENTITY to "신분증",
+        ItemKind.WIFI to "와이파이",
     )
     const val RECYCLE_BIN_NAME = "휴지통"
 
@@ -239,7 +246,9 @@ object KdbxBackup {
             BasicField.Password.key to protectedValue(password),
             BasicField.Url.key to EntryValue.Plain(item.url),
             BasicField.Notes.key to if (item.kind == ItemKind.NOTE) protectedValue(item.notes) else EntryValue.Plain(item.notes),
-        ),
+        ) + item.fields.filter { it.name !in basicKeys && it.name != KEY_OTP }.associate { f ->
+            f.name to if (f.secret) protectedValue(f.value) else EntryValue.Plain(f.value)
+        } + (if (item.totp.isNotEmpty()) mapOf(KEY_OTP to protectedValue(item.totp)) else emptyMap()),
     )
 
     private fun toEntry(item: VaultItem): Entry {
@@ -377,8 +386,11 @@ object KdbxBackup {
                     continue
                 }
                 if (entry.binaries.isNotEmpty()) unsupported += "첨부 파일 ${entry.binaries.size}개: $title"
-                val extra = entry.fields.keys.filter { it !in basicKeys }
-                if (extra.isNotEmpty()) unsupported += "추가 필드 (${extra.joinToString()}): $title"
+                // Custom fields are kept as extra fields; KeePassXC's "otp" field is the two-step key.
+                val extra = entry.fields.entries.filter { it.key !in basicKeys && it.key != KEY_OTP }.map { (name, value) ->
+                    ItemField(name, value.content, secret = value is EntryValue.Encrypted)
+                }
+                val otp = entry.fields[KEY_OTP]?.content.orEmpty()
                 if (entry.times?.expires == true) unsupported += "만료일: $title"
                 val storedKind = entry.customData[KEY_KIND]?.value?.let { name -> ItemKind.entries.firstOrNull { it.name == name } }
                 val resolvedKind = storedKind ?: kind ?: ItemKind.LOGIN
@@ -403,6 +415,8 @@ object KdbxBackup {
                     modifiedAt = modified,
                     history = previousPasswords(entry, modified).take(com.hacknyang.pvm.domain.VaultData.MAX_HISTORY),
                     trashedAt = trashedAt,
+                    fields = extra,
+                    totp = otp,
                 )
                 if (previousPasswords(entry, modified).size > com.hacknyang.pvm.domain.VaultData.MAX_HISTORY) {
                     unsupported += "이전 비밀번호가 ${com.hacknyang.pvm.domain.VaultData.MAX_HISTORY}개를 넘어 오래된 것은 제외: $title"

@@ -1,5 +1,8 @@
 package com.hacknyang.pvm.ui
 
+import com.hacknyang.pvm.domain.ItemTemplates
+import com.hacknyang.pvm.domain.ItemField
+import androidx.compose.runtime.mutableStateListOf
 import android.app.Application
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -47,11 +50,11 @@ private const val CLIP_CLEAR_MS = 30_000L
 
 enum class PasswordPurpose { FIRST, AFTER_RECOVERY, RESTORE, CHANGE }
 
-enum class HomeFilter { ALL, FAVORITE, LOGIN, LIFE, DEVICE, NOTE }
+enum class HomeFilter { ALL, FAVORITE, LOGIN, LIFE, DEVICE, NOTE, CARD, IDENTITY, WIFI }
 
 enum class BioReason { FIRST, CHANGED, REBOUND, FROM_HOME }
 
-enum class CopyWhat { USERNAME, PASSWORD }
+enum class CopyWhat { USERNAME, PASSWORD, OTHER }
 
 /** Messages the screens can show. Each maps to one string resource. */
 enum class Notice {
@@ -156,7 +159,7 @@ sealed interface Screen {
 
     /** [original] null means a new item of [kind]. */
     class ItemEdit(val original: VaultItem?, val kind: ItemKind) : Screen {
-        val draft = ItemDraft(original)
+        val draft = ItemDraft(original, kind)
     }
     class Trash(val items: List<VaultItem>) : Screen
 
@@ -830,8 +833,10 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Only on the owner's tap. Marked sensitive so the system does not preview it (Android 13 and later). */
-    fun copy(item: VaultItem, what: CopyWhat) {
-        val text = if (what == CopyWhat.PASSWORD) item.password else item.username
+    fun copy(item: VaultItem, what: CopyWhat) = copyText(item, if (what == CopyWhat.PASSWORD) item.password else item.username, what)
+
+    /** Copies [text] from [item] as sensitive, and tries to clear it after 30 seconds. */
+    fun copyText(item: VaultItem, text: String, what: CopyWhat = CopyWhat.OTHER) {
         markUsed(item)
         val clip = ClipData.newPlainText(CLIP_LABEL, text)
         clip.description.extras = PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE", true) }
@@ -1103,14 +1108,28 @@ class AppModel(app: Application) : AndroidViewModel(app) {
 }
 
 /** What is being typed on the edit page. Lives in memory only and goes away with the page or a lock. */
-class ItemDraft(original: VaultItem?) {
+class ItemDraft(original: VaultItem?, kind: ItemKind) {
     var title by mutableStateOf(original?.title ?: "")
     var username by mutableStateOf(original?.username ?: "")
     var password by mutableStateOf(original?.password ?: "")
     var url by mutableStateOf(original?.url ?: "")
     var notes by mutableStateOf(original?.notes ?: "")
+    /** The two-step key as typed or pasted; turned into an otpauth URI when saved. */
+    var totp by mutableStateOf(original?.totp ?: "")
+    /** Template fields of the kind, then the item's other fields. */
+    val fields = mutableStateListOf<ItemField>().apply { addAll(ItemTemplates.merged(kind, original?.fields.orEmpty())) }
+
+    private val startFields = ItemTemplates.merged(kind, original?.fields.orEmpty())
+
+    fun setField(index: Int, value: String) {
+        fields[index] = fields[index].copy(value = value)
+    }
+
+    /** Fields worth storing: template fields left empty are dropped. */
+    fun storedFields(): List<ItemField> = fields.filter { it.value.isNotEmpty() }
 
     fun differsFrom(original: VaultItem?): Boolean =
         title != (original?.title ?: "") || username != (original?.username ?: "") || password != (original?.password ?: "") ||
-            url != (original?.url ?: "") || notes != (original?.notes ?: "")
+            url != (original?.url ?: "") || notes != (original?.notes ?: "") || totp != (original?.totp ?: "") ||
+            fields.toList() != startFields
 }

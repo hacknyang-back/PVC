@@ -8,12 +8,15 @@ import java.io.EOFException
 import java.time.Instant
 import java.util.UUID
 
-/** The four categories shown on the home screen. */
+/** The categories shown on the home screen. Codes are stored; never reuse one. */
 enum class ItemKind(val code: Int) {
     LOGIN(1),
     LIFE(2),
     DEVICE(3),
-    NOTE(4);
+    NOTE(4),
+    CARD(5),
+    IDENTITY(6),
+    WIFI(7);
 
     companion object {
         fun fromCode(code: Int): ItemKind =
@@ -38,7 +41,17 @@ data class VaultItem(
     val history: List<PasswordHistoryEntry> = emptyList(),
     /** Non-null while the item is in the trash. The trash is never emptied automatically. */
     val trashedAt: Instant? = null,
+    /**
+     * Named extra fields in order: the card number of a card, the network name of a Wi-Fi, or any
+     * custom field a KeePass app added. Names are unique within an item.
+     */
+    val fields: List<ItemField> = emptyList(),
+    /** Two-step sign-in key as an otpauth:// URI, as KeePassXC stores it; empty when none. */
+    val totp: String = "",
 )
+
+/** One extra field. [secret] values are hidden on screen and protected in a backup. */
+data class ItemField(val name: String, val value: String, val secret: Boolean = false)
 
 /** A backup the app started while unlocked (ADR-004, step 1). */
 data class BackupAttempt(
@@ -96,8 +109,12 @@ class VaultDataException(message: String) : Exception(message)
 
 /** Binary encoding of the vault body. Versioned separately from the file container. */
 object VaultDataCodec {
-    /** Version 2 adds the "last used" table at the end. Version 1 bodies are still read. */
-    private const val BODY_VERSION = 2
+    /**
+     * Version 2 adds the "last used" table at the end; version 3 adds extra fields and the
+     * two-step key to each item. Older bodies are still read.
+     */
+    private const val BODY_VERSION = 3
+    private const val MAX_FIELDS = 200
     private const val MAX_ITEMS = 100_000
     private const val MAX_STRING_BYTES = 4 * 1024 * 1024
 
@@ -118,6 +135,9 @@ object VaultDataCodec {
                 writeInt(item.history.size)
                 for (h in item.history) { str(h.password); instant(h.replacedAt) }
                 optInstant(item.trashedAt)
+                writeInt(item.fields.size)
+                for (f in item.fields) { str(f.name); str(f.value); writeBoolean(f.secret) }
+                str(item.totp)
             }
             writeInt(data.backups.size)
             for (b in data.backups) {
@@ -143,7 +163,7 @@ object VaultDataCodec {
         try {
             val input = DataInputStream(ByteArrayInputStream(bytes))
             val version = input.readUnsignedShort()
-            if (version != 1 && version != BODY_VERSION) throw VaultDataException("unsupported body version")
+            if (version !in 1..BODY_VERSION) throw VaultDataException("unsupported body version")
             val revision = input.readLong()
             val code = input.str()
             val confirmed = input.readBoolean()
@@ -157,7 +177,14 @@ object VaultDataCodec {
                     createdAt = input.instant(), modifiedAt = input.instant(),
                     history = List(input.count()) { PasswordHistoryEntry(input.str(), input.instant()) },
                     trashedAt = input.optInstant(),
-                )
+                ).let { item ->
+                    if (version < 3) {
+                        item
+                    } else {
+                        val n = input.readInt().also { if (it !in 0..MAX_FIELDS) throw VaultDataException("field count out of range") }
+                        item.copy(fields = List(n) { ItemField(input.str(), input.str(), input.readBoolean()) }, totp = input.str())
+                    }
+                }
             }
             val backups = List(input.count()) {
                 BackupAttempt(

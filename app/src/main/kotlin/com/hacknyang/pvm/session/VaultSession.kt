@@ -271,7 +271,7 @@ class VaultSession(
         } else {
             VaultData.changePassword(old, item.password, now).copy(
                 kind = item.kind, title = item.title, username = item.username, url = item.url,
-                notes = item.notes, favorite = item.favorite, modifiedAt = now,
+                notes = item.notes, favorite = item.favorite, fields = item.fields, totp = item.totp, modifiedAt = now,
             )
         }
         commit(data.withItems(data.items.filter { it.id != item.id } + next))

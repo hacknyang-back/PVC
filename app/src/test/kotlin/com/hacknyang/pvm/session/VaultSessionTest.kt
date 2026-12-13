@@ -602,15 +602,31 @@ class VaultSessionTest {
     @Test
     fun `a version 1 body is still read`() {
         val data = com.hacknyang.pvm.domain.VaultData(3, RecoveryCode.generate(), true, listOf(login("Naver", "pw-1")))
-        val v2 = com.hacknyang.pvm.domain.VaultDataCodec.encode(data)
-        // Version 1 is the same layout without the trailing "last used" count.
-        val v1 = v2.copyOfRange(0, v2.size - 4).also { it[0] = 0; it[1] = 1 }
-        val read = com.hacknyang.pvm.domain.VaultDataCodec.decode(v1)
-        assertEquals(data.items, read.items)
-        assertTrue(read.lastUsed.isEmpty())
+        val v3 = com.hacknyang.pvm.domain.VaultDataCodec.encode(data)
+        // The last 16 bytes of this body: the item's field count and empty two-step key (version 3),
+        // the backup count, and the "last used" count (version 2). Each zero.
+        val head = v3.copyOfRange(0, v3.size - 16)
+        val v2 = (head + ByteArray(8)).also { it[0] = 0; it[1] = 2 }
+        val v1 = (head + ByteArray(4)).also { it[0] = 0; it[1] = 1 }
+        for (old in listOf(v1, v2)) {
+            val read = com.hacknyang.pvm.domain.VaultDataCodec.decode(old)
+            assertEquals(data.items, read.items)
+            assertTrue(read.lastUsed.isEmpty())
+        }
     }
-    // --- restore on a phone that already has a vault (spec 3.6, ADR-005) ---
+    @Test
+    fun `editing an item keeps changes to extra fields and the two-step key`() {
+        val (s, _) = onboarded()
+        val x = login("가짜은행", "Synthetic-1").copy(fields = listOf(com.hacknyang.pvm.domain.ItemField("유효기간", "12/30")))
+        s.saveItem(x)
+        val key = "otpauth://totp/Example:u?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP"
+        s.saveItem(x.copy(fields = listOf(com.hacknyang.pvm.domain.ItemField("유효기간", "01/31")), totp = key))
+        val stored = s.data().items.single { it.id == x.id }
+        assertEquals("01/31", stored.fields.single().value)
+        assertEquals(key, stored.totp)
+    }
 
+    // --- restore on a phone that already has a vault (spec 3.6, ADR-005) ---
     private val password2 = "51839264"
     private val password3 = "62947315"
 

@@ -187,7 +187,7 @@
     <string name="home_favorite_mark">즐겨찾기</string>
     <string name="home_add_title">무엇을 추가할까요?</string>
     <string name="home_kind_login_hint">사이트나 앱의 아이디와 비밀번호</string>
-    <string name="home_kind_life_hint">현관문, Wi-Fi, 사물함 같은 생활 속 번호</string>
+    <string name="home_kind_life_hint">현관문, 사물함, 금고 같은 생활 속 번호</string>
     <string name="home_kind_device_hint">PC, 태블릿, 공유기 같은 기기의 계정</string>
     <string name="home_kind_note_hint">남에게 보이면 안 되는 메모</string>
 
@@ -430,4 +430,17 @@
     <string name="limit_rooted">폰이 해킹(루팅)된 상태라면 금고냥도 완전히 지킬 수 없어요.</string>
     <string name="limit_keyboard">복사한 내용은 키보드 앱이 따로 기억할 수 있어요.</string>
     <string name="guard_footer">앱 버전 %1$s · 검증 기록 커밋 %2$s</string>
-</resources>
+    <string name="home_kind_card">카드</string>
+    <string name="home_kind_card_hint">신용카드, 체크카드 번호와 비밀번호</string>
+    <string name="home_kind_identity">신분증</string>
+    <string name="home_kind_identity_hint">주민등록증, 운전면허, 여권 번호</string>
+    <string name="home_kind_wifi">와이파이</string>
+    <string name="home_kind_wifi_hint">집, 회사 와이파이 이름과 비밀번호</string>
+    <string name="item_card_pin">카드 비밀번호</string>
+    <string name="item_wifi_password">와이파이 비밀번호</string>
+    <string name="item_totp">2단계 인증 코드</string>
+    <string name="item_totp_bad">저장된 키를 읽을 수 없어요. 편집에서 다시 넣어 주세요.</string>
+    <string name="item_totp_key">2단계 인증 키</string>
+    <string name="item_totp_key_hint">사이트가 2단계 인증을 켤 때 보여주는 설정 키(영문과 숫자)를 붙여 넣으세요. otpauth:// 주소도 돼요.</string>
+    <string name="item_totp_key_bad">2단계 인증 키가 맞지 않아요. 영문 A~Z와 숫자 2~7로 된 16자 이상의 키인지 확인해 주세요.</string>
+    <string name="copied_other">복사했어요. 30초 뒤에 지우기를 시도해요.</string></resources>

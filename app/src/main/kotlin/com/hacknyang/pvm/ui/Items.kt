@@ -65,6 +65,12 @@ import com.hacknyang.pvm.policy.KoreanSearch
 import com.hacknyang.pvm.policy.PasswordGenerator
 import com.hacknyang.pvm.policy.SiteNames
 import com.hacknyang.pvm.R
+import kotlinx.coroutines.delay
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableLongStateOf
+import com.hacknyang.pvm.policy.Totp
+import com.hacknyang.pvm.domain.ItemTemplates
 import java.text.DateFormat
 import java.time.Instant
 import java.util.Date
@@ -75,6 +81,9 @@ private fun kindLabel(kind: ItemKind): Int = when (kind) {
     ItemKind.LIFE -> R.string.home_kind_life
     ItemKind.DEVICE -> R.string.home_kind_device
     ItemKind.NOTE -> R.string.home_kind_note
+    ItemKind.CARD -> R.string.home_kind_card
+    ItemKind.IDENTITY -> R.string.home_kind_identity
+    ItemKind.WIFI -> R.string.home_kind_wifi
 }
 
 private fun kindHint(kind: ItemKind): Int = when (kind) {
@@ -82,10 +91,23 @@ private fun kindHint(kind: ItemKind): Int = when (kind) {
     ItemKind.LIFE -> R.string.home_kind_life_hint
     ItemKind.DEVICE -> R.string.home_kind_device_hint
     ItemKind.NOTE -> R.string.home_kind_note_hint
+    ItemKind.CARD -> R.string.home_kind_card_hint
+    ItemKind.IDENTITY -> R.string.home_kind_identity_hint
+    ItemKind.WIFI -> R.string.home_kind_wifi_hint
 }
 
+/** What the password field is called for each kind: a card's PIN, a Wi-Fi password. */
+private fun passwordLabel(kind: ItemKind): Int = when (kind) {
+    ItemKind.CARD -> R.string.item_card_pin
+    ItemKind.WIFI -> R.string.item_wifi_password
+    else -> R.string.item_password
+}
+
+/** Two-step codes belong to accounts that sign in. */
+private val ItemKind.hasTotp get() = this == ItemKind.LOGIN
+
 private val ItemKind.hasUsername get() = this == ItemKind.LOGIN || this == ItemKind.DEVICE
-private val ItemKind.hasPassword get() = this != ItemKind.NOTE
+private val ItemKind.hasPassword get() = this != ItemKind.NOTE && this != ItemKind.IDENTITY
 private val ItemKind.hasUrl get() = this == ItemKind.LOGIN
 
 private fun HomeFilter.accepts(item: VaultItem): Boolean = when (this) {
@@ -95,6 +117,9 @@ private fun HomeFilter.accepts(item: VaultItem): Boolean = when (this) {
     HomeFilter.LIFE -> item.kind == ItemKind.LIFE
     HomeFilter.DEVICE -> item.kind == ItemKind.DEVICE
     HomeFilter.NOTE -> item.kind == ItemKind.NOTE
+    HomeFilter.CARD -> item.kind == ItemKind.CARD
+    HomeFilter.IDENTITY -> item.kind == ItemKind.IDENTITY
+    HomeFilter.WIFI -> item.kind == ItemKind.WIFI
 }
 
 /**
@@ -102,7 +127,8 @@ private fun HomeFilter.accepts(item: VaultItem): Boolean = when (this) {
  * Korean initial consonants work ("ㄴㅇㅂ" finds 네이버).
  */
 private fun VaultItem.matches(query: String): Boolean =
-    query.isBlank() || KoreanSearch.matches(title, query) || KoreanSearch.matches(username, query) || KoreanSearch.matches(url, query)
+    query.isBlank() || KoreanSearch.matches(title, query) || KoreanSearch.matches(username, query) || KoreanSearch.matches(url, query) ||
+        fields.any { !it.secret && KoreanSearch.matches(it.value, query) }
 
 @Composable
 private fun StatusLine(ok: Boolean, text: String) {
@@ -134,6 +160,7 @@ internal fun CopiedLine(model: AppModel) {
     when (model.copied) {
         CopyWhat.PASSWORD -> Info(stringResource(R.string.copied_password))
         CopyWhat.USERNAME -> Info(stringResource(R.string.copied_username))
+        CopyWhat.OTHER -> Info(stringResource(R.string.copied_other))
         null -> {}
     }
 }
@@ -180,7 +207,7 @@ private fun ItemRow(model: AppModel, item: VaultItem, first: Boolean) {
                             }
                         }
                         Text(
-                            item.username.ifEmpty { kind },
+                            ItemTemplates.subtitle(item).ifEmpty { kind },
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
@@ -274,6 +301,9 @@ internal fun HomeScreen(model: AppModel, summary: HomeSummary) {
                     HomeFilter.LIFE to R.string.home_kind_life,
                     HomeFilter.DEVICE to R.string.home_kind_device,
                     HomeFilter.NOTE to R.string.home_kind_note,
+                    HomeFilter.CARD to R.string.home_kind_card,
+                    HomeFilter.IDENTITY to R.string.home_kind_identity,
+                    HomeFilter.WIFI to R.string.home_kind_wifi,
                 )) {
                     FilterChip(
                         selected = model.filter == filter,
@@ -485,7 +515,38 @@ internal fun ItemViewScreen(model: AppModel, item: VaultItem) {
             QuietButton(stringResource(R.string.action_back), enabled = !model.busy) { model.goHome() }
         },
     ) {
+        // A card's number and a Wi-Fi's name come before its PIN or password; other kinds after.
+        val fieldsFirst = item.kind == ItemKind.CARD || item.kind == ItemKind.WIFI
+        val extraCard: @Composable () -> Unit = {
+            val extra = ItemTemplates.merged(item.kind, item.fields).filter { it.value.isNotEmpty() }
+            if (extra.isNotEmpty()) {
+                SeriesCard {
+                    extra.forEachIndexed { i, field ->
+                        if (field.secret) {
+                            var open by remember(item, field.name) { mutableStateOf(false) }
+                            FieldRow(
+                                field.name, field.value, first = i == 0,
+                                hidden = !open, spokenWhenHidden = stringResource(R.string.item_hidden_password),
+                                onCopy = { model.copyText(item, field.value) },
+                            ) {
+                                IconButton({ open = !open }, Modifier.size(48.dp)) {
+                                    Icon(
+                                        if (open) LineIcons.EyeOff else LineIcons.Eye,
+                                        stringResource(if (open) R.string.item_hide else R.string.item_show),
+                                        Modifier.size(20.dp),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                        } else {
+                            FieldRow(field.name, field.value, first = i == 0, onCopy = { model.copyText(item, field.value) })
+                        }
+                    }
+                }
+            }
+        }
         if (model.justSaved) Info(stringResource(R.string.item_saved))
+        if (fieldsFirst) extraCard()
         val hasUser = item.kind.hasUsername && item.username.isNotEmpty()
         val hasPassword = item.kind.hasPassword && item.password.isNotEmpty()
         val hasUrl = item.kind.hasUrl && item.url.isNotEmpty()
@@ -494,7 +555,7 @@ internal fun ItemViewScreen(model: AppModel, item: VaultItem) {
                 if (hasUser) FieldRow(stringResource(R.string.item_username), item.username, first = true, onCopy = { model.copy(item, CopyWhat.USERNAME) })
                 if (hasPassword) {
                     FieldRow(
-                        stringResource(R.string.item_password), item.password, first = !hasUser,
+                        stringResource(passwordLabel(item.kind)), item.password, first = !hasUser,
                         hidden = !shown, spokenWhenHidden = stringResource(R.string.item_hidden_password),
                         onCopy = { model.copy(item, CopyWhat.PASSWORD) },
                     ) {
@@ -512,6 +573,8 @@ internal fun ItemViewScreen(model: AppModel, item: VaultItem) {
             }
             Text(stringResource(R.string.item_tap_to_copy), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 6.dp))
         }
+        if (item.totp.isNotEmpty()) TotpCard(model, item)
+        if (!fieldsFirst) extraCard()
         if (item.notes.isNotEmpty()) {
             SeriesCard { FieldRow(stringResource(R.string.item_notes), item.notes, first = true, onCopy = null) }
         }
@@ -533,6 +596,48 @@ internal fun ItemViewScreen(model: AppModel, item: VaultItem) {
         }
     }
 }
+
+/**
+ * The current two-step code, computed here from the stored key, with the seconds left. The code
+ * changes every period; tapping copies it.
+ */
+@Composable
+private fun TotpCard(model: AppModel, item: VaultItem) {
+    val totp = remember(item.totp) { runCatching { Totp.parse(item.totp) }.getOrNull() }
+    var now by remember { mutableLongStateOf(System.currentTimeMillis() / 1000) }
+    LaunchedEffect(item.totp) {
+        while (true) {
+            now = System.currentTimeMillis() / 1000
+            delay(1000L - System.currentTimeMillis() % 1000)
+        }
+    }
+    SeriesCard {
+        if (totp == null) {
+            FieldRow(stringResource(R.string.item_totp), stringResource(R.string.item_totp_bad), first = true, onCopy = null)
+        } else {
+            val code = totp.code(now)
+            val left = totp.secondsLeft(now)
+            FieldRow(
+                stringResource(R.string.item_totp),
+                code.chunked(if (code.length == 8) 4 else 3).joinToString(" "),
+                first = true,
+                onCopy = { model.copyText(item, code) },
+            ) {
+                Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(
+                        progress = { left / totp.period.toFloat() },
+                        modifier = Modifier.size(32.dp),
+                        strokeWidth = 3.dp,
+                        color = if (left <= 5) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                        trackColor = MaterialTheme.colorScheme.outlineVariant,
+                    )
+                    Text("$left", style = MaterialTheme.typography.labelSmall)
+                }
+            }
+        }
+    }
+}
+
 /** Picks a generated password. What it shows lives only in this dialog. */
 @Composable
 private fun GeneratorDialog(onUse: (String) -> Unit, onClose: () -> Unit) {
@@ -598,7 +703,8 @@ internal fun ItemEditScreen(model: AppModel, screen: Screen.ItemEdit) {
     var askDiscard by remember(screen) { mutableStateOf(false) }
     var askTrash by remember(screen) { mutableStateOf(false) }
     var generating by remember(screen) { mutableStateOf(false) }
-    // A new item asks only for the essentials; address and notes open on request.
+    var badTotp by remember(screen) { mutableStateOf(false) }
+    // A new item asks only for the essentials; address, notes and the two-step key open on request.
     var more by remember(screen) { mutableStateOf(original != null || draft.url.isNotEmpty() || draft.notes.isNotEmpty()) }
     val leave = { if (original != null) model.openItem(original) else model.goHome() }
     val back = { if (draft.differsFrom(original)) askDiscard = true else leave() }
@@ -610,6 +716,8 @@ internal fun ItemEditScreen(model: AppModel, screen: Screen.ItemEdit) {
             BigButton(stringResource(R.string.item_save), enabled = !model.busy) {
                 if (draft.title.isBlank()) {
                     needTitle = true
+                } else if (draft.totp.isNotBlank() && !Totp.isValid(draft.totp)) {
+                    badTotp = true
                 } else {
                     model.saveItem(
                         VaultItem(
@@ -624,6 +732,9 @@ internal fun ItemEditScreen(model: AppModel, screen: Screen.ItemEdit) {
                             // Replaced with the real times when the item is saved.
                             createdAt = original?.createdAt ?: Instant.EPOCH,
                             modifiedAt = original?.modifiedAt ?: Instant.EPOCH,
+                            fields = draft.storedFields(),
+                            // A bare setup key is kept as the standard URI, named after the item.
+                            totp = if (!kind.hasTotp || draft.totp.isBlank()) "" else Totp.parse(draft.totp, issuer = draft.title.trim(), account = draft.username.trim()).toUri(),
                         ),
                     )
                 }
@@ -656,9 +767,12 @@ internal fun ItemEditScreen(model: AppModel, screen: Screen.ItemEdit) {
             }
         }
         if (kind.hasUsername) SecretField(stringResource(R.string.item_username), draft.username, FieldKind.PLAIN) { draft.username = it }
+        draft.fields.forEachIndexed { i, field ->
+            SecretField(field.name, field.value, if (field.secret) FieldKind.PASSWORD_SHOWN else FieldKind.PLAIN) { draft.setField(i, it) }
+        }
         if (kind.hasPassword) {
             SecretField(
-                stringResource(R.string.item_password),
+                stringResource(passwordLabel(kind)),
                 draft.password,
                 if (shown) FieldKind.PASSWORD_SHOWN else FieldKind.PASSWORD_HIDDEN,
             ) { draft.password = it }
@@ -669,6 +783,14 @@ internal fun ItemEditScreen(model: AppModel, screen: Screen.ItemEdit) {
         }
         if (more) {
             if (kind.hasUrl) SecretField(stringResource(R.string.item_url), draft.url, FieldKind.PLAIN) { draft.url = it }
+            if (kind.hasTotp) {
+                SecretField(stringResource(R.string.item_totp_key), draft.totp, FieldKind.PLAIN) {
+                    draft.totp = it
+                    badTotp = false
+                }
+                Text(stringResource(R.string.item_totp_key_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (badTotp) Warning(stringResource(R.string.item_totp_key_bad))
+            }
             SecretField(stringResource(R.string.item_notes), draft.notes, FieldKind.MULTILINE) { draft.notes = it }
         } else {
             LinkButton("+ " + stringResource(R.string.item_more_fields)) { more = true }
