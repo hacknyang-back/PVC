@@ -28,6 +28,7 @@ import javax.crypto.Cipher
  */
 private const val REQUEST_SAVE_BACKUP = 4101
 private const val REQUEST_OPEN_BACKUP = 4102
+private const val REQUEST_SYNC_TARGET = 4103
 
 /** How long the print dialog may stay over the card page before the vault locks anyway (ADR-024). */
 private const val PRINT_HOLD_MS = 3 * 60 * 1000L
@@ -38,6 +39,7 @@ class MainActivity : FragmentActivity() {
     private val prompter = BioPrompter { cipher, enrol, onSuccess, onGaveUp -> prompt(cipher, enrol, onSuccess, onGaveUp) }
     private val savePicker: (String) -> Boolean = { name -> openSavePicker(name) }
     private val openPicker: () -> Boolean = { openFilePicker() }
+    private val syncPicker: (String) -> Boolean = { name -> openSyncPicker(name) }
     private val printer: (String) -> Boolean = { code -> printCard(code) }
     private val handler = Handler(Looper.getMainLooper())
     private val lockAfterPrintHold = Runnable { model.lock(byOwner = false) }
@@ -61,6 +63,7 @@ class MainActivity : FragmentActivity() {
         model.prompter = prompter
         model.saveBackupTo = savePicker
         model.openBackupFrom = openPicker
+        model.pickSyncTarget = syncPicker
         model.printCardWith = printer
         // ACTION_SCREEN_OFF comes from the system only; other apps cannot send it here.
         ContextCompat.registerReceiver(this, screenOff, IntentFilter(Intent.ACTION_SCREEN_OFF), ContextCompat.RECEIVER_NOT_EXPORTED)
@@ -113,6 +116,22 @@ class MainActivity : FragmentActivity() {
         }
     }
 
+    /** The place for automatic backups, kept with a lasting permission (for example a Google Drive folder). */
+    @Suppress("DEPRECATION")
+    private fun openSyncPicker(name: String): Boolean {
+        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT)
+            .addCategory(Intent.CATEGORY_OPENABLE)
+            .setType("application/octet-stream")
+            .putExtra(Intent.EXTRA_TITLE, name)
+            .addFlags(Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+        return try {
+            startActivityForResult(intent, REQUEST_SYNC_TARGET)
+            true
+        } catch (e: ActivityNotFoundException) {
+            false
+        }
+    }
+
     @Suppress("DEPRECATION")
     private fun openFilePicker(): Boolean {
         // Any type: file managers label .kdbx files in different ways. The file is checked after it is read.
@@ -130,6 +149,7 @@ class MainActivity : FragmentActivity() {
         super.onActivityResult(requestCode, resultCode, data)
         // Only the address of the chosen place is taken from the result. Nothing else in it is read.
         if (requestCode == REQUEST_SAVE_BACKUP) model.backupDestination(if (resultCode == RESULT_OK) data?.data else null)
+        if (requestCode == REQUEST_SYNC_TARGET) model.syncTargetChosen(if (resultCode == RESULT_OK) data?.data else null)
         if (requestCode == REQUEST_OPEN_BACKUP) {
             if (resultCode == RESULT_OK) model.restoreSource(data?.data) else model.pickerClosed()
         }
@@ -139,6 +159,7 @@ class MainActivity : FragmentActivity() {
         if (model.prompter === prompter) model.prompter = null
         if (model.saveBackupTo === savePicker) model.saveBackupTo = null
         if (model.openBackupFrom === openPicker) model.openBackupFrom = null
+        if (model.pickSyncTarget === syncPicker) model.pickSyncTarget = null
         if (model.printCardWith === printer) model.printCardWith = null
         handler.removeCallbacks(lockAfterPrintHold)
         unregisterReceiver(screenOff)

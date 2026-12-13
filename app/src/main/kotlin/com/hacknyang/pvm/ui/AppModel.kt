@@ -71,6 +71,7 @@ enum class Notice {
     RESTORE_TOO_LARGE,
     RESTORE_READ,
     PRINT_FAILED,
+    PICKER_MISSING,
     UNEXPECTED,
 }
 
@@ -342,7 +343,10 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         // The file picker of a restore or practice must not come back to a fingerprint prompt.
         bioAutoPromptDone = byOwner || pickerTicket != null
         screen = Screen.Loading
-        worker.execute { session.lock() }
+        worker.execute {
+            syncBeforeLock()
+            session.lock()
+        }
         start()
     }
 
@@ -1110,8 +1114,95 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         if (screen is Screen.Home) goHome()
     }
 
-    override fun onCleared() {
-        worker.execute { session.lock() }
+    // --- automatic backup to a file the owner picked once (Google Drive or any other place) ---
+
+    /** What the settings row shows. Nothing secret: the place's name and when it was last written. */
+    data class SyncState(val placeName: String, val savedAt: Long?, val ok: Boolean)
+
+    /** uri | place name | data revision written | time | 1 or 0. Holds no secret. */
+    private val syncFile = File(app.noBackupFilesDir, "sync-target")
+
+    var pickSyncTarget: ((String) -> Boolean)? = null
+
+    var syncState: SyncState? by mutableStateOf(readSync()?.let { SyncState(it[1], it[3].toLongOrNull()?.takeIf { t -> t > 0 }, it[4] == "1") })
+        private set
+
+    private fun readSync(): List<String>? = try {
+        syncFile.takeIf { it.exists() }?.readText(Charsets.UTF_8)?.split("|")?.takeIf { it.size == 5 }
+    } catch (e: IOException) {
+        null
+    }
+
+    private fun writeSync(parts: List<String>) {
+        syncFile.writeText(parts.joinToString("|"), Charsets.UTF_8)
+        val s = SyncState(parts[1], parts[3].toLongOrNull()?.takeIf { it > 0 }, parts[4] == "1")
+        main.post { syncState = s }
+    }
+
+    fun startSyncSetup() {
+        if (pickSyncTarget?.invoke("금고냥-자동백업.kdbx") != true) notice = Notice.PICKER_MISSING
+    }
+
+    /** The place was picked. It is written at the next lock, because only an open vault can make the file. */
+    fun syncTargetChosen(uri: Uri?) {
+        if (uri == null) return
+        val resolver = getApplication<Application>().contentResolver
+        val flags = android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+        try {
+            resolver.takePersistableUriPermission(uri, flags)
+        } catch (e: SecurityException) {
+            notice = Notice.PICKER_MISSING
+            return
+        }
+        worker.execute {
+            readSync()?.let { old -> runCatching { resolver.releasePersistableUriPermission(Uri.parse(old[0]), flags) } }
+            writeSync(listOf(uri.toString(), placeName(uri).replace("|", " "), "-1", "0", "1"))
+        }
+    }
+
+    fun stopSync() {
+        worker.execute {
+            readSync()?.let { old ->
+                val flags = android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                runCatching { getApplication<Application>().contentResolver.releasePersistableUriPermission(Uri.parse(old[0]), flags) }
+            }
+            syncFile.delete()
+            main.post { syncState = null }
+        }
+    }
+
+    private fun placeName(uri: Uri): String = try {
+        getApplication<Application>().contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+            if (c.moveToFirst()) c.getString(0) else null
+        }
+    } catch (e: Exception) {
+        null
+    } ?: "?"
+
+    /**
+     * Runs on the worker just before the vault locks: when anything changed since the last write, the
+     * same encrypted backup file as "make a backup" (opened only with the recovery card) replaces the
+     * one in the chosen place, is read back and compared. Any failure leaves the vault as it is.
+     */
+    private fun syncBeforeLock() {
+        val parts = readSync() ?: return
+        try {
+            val data = session.data()
+            if (!data.recoveryCodeConfirmed || parts[2] == data.dataRevision.toString()) return
+            val prepared = session.prepareBackup()
+            val uri = Uri.parse(parts[0])
+            val resolver = getApplication<Application>().contentResolver
+            (resolver.openOutputStream(uri, "wt") ?: throw IOException("no stream")).use { it.write(prepared.file) }
+            val same = resolver.openInputStream(uri)?.use { sha256(it.readBytes()) == prepared.sha256 } == true
+            session.recordBackupSaved(prepared.attemptId, parts[1], same)
+            writeSync(listOf(parts[0], parts[1], if (same) data.dataRevision.toString() else "-1", System.currentTimeMillis().toString(), if (same) "1" else "0"))
+        } catch (e: Exception) {
+            // Locked already, no recovery card yet, or the place is gone: try again next time.
+            if (e !is IllegalStateException) writeSync(listOf(parts[0], parts[1], "-1", parts[3], "0"))
+        }
+    }
+
+    override fun onCleared() {        worker.execute { session.lock() }
         worker.shutdown()
     }
 }

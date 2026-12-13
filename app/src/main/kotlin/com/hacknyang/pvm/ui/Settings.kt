@@ -153,6 +153,7 @@ internal fun SettingsScreen(model: AppModel, status: SecurityStatus) {
                 ActionRow(LineIcons.Trash, stringResource(R.string.home_trash, home.trashCount), model) { model.openTrash() }
             }
         }
+        if (home.cardConfirmed) SyncRow(model)
         SeriesCard(title = stringResource(R.string.settings_restore)) {
             ActionRow(LineIcons.Shield, stringResource(R.string.practice_action), model, first = true) { ask = RestoreAsk.PRACTICE }
             ActionRow(LineIcons.Restore, stringResource(R.string.restore_over_action), model) { ask = RestoreAsk.RESTORE }
@@ -282,5 +283,38 @@ private fun AutofillRow(model: AppModel) {
                 .setData(android.net.Uri.parse("package:" + context.packageName))
             runCatching { context.startActivity(intent) }
         }
+    }
+}
+
+/** Automatic backup to one file the owner picked, written whenever the vault locks after a change. */
+@Composable
+private fun SyncRow(model: AppModel) {
+    val sync = model.syncState
+    var askStop by remember { mutableStateOf(false) }
+    SeriesCard(title = stringResource(R.string.sync_title)) {
+        if (sync == null) {
+            SeriesRow(LineIcons.Download, stringResource(R.string.sync_setup), detail = stringResource(R.string.sync_setup_detail), first = true, enabled = !model.busy, chevron = true) {
+                model.startSyncSetup()
+            }
+        } else {
+            val whenText = sync.savedAt?.let { java.text.SimpleDateFormat("M월 d일 HH:mm", java.util.Locale.KOREA).format(java.util.Date(it)) }
+            val detail = when {
+                !sync.ok -> stringResource(R.string.sync_failed, sync.placeName)
+                whenText == null -> stringResource(R.string.sync_waiting, sync.placeName)
+                else -> stringResource(R.string.sync_saved, sync.placeName, whenText)
+            }
+            SeriesRow(LineIcons.Download, stringResource(R.string.sync_on), detail = detail, first = true, tint = if (sync.ok) Brand.Good else MaterialTheme.colorScheme.error)
+            SeriesRow(LineIcons.Swap, stringResource(R.string.sync_change), enabled = !model.busy, chevron = true) { model.startSyncSetup() }
+            SeriesRow(LineIcons.Trash, stringResource(R.string.sync_stop), enabled = !model.busy, chevron = true) { askStop = true }
+        }
+    }
+    if (askStop) {
+        AlertDialog(
+            onDismissRequest = { askStop = false },
+            title = { Text(stringResource(R.string.sync_stop)) },
+            text = { Text(stringResource(R.string.sync_stop_body)) },
+            confirmButton = { TextButton({ askStop = false; model.stopSync() }) { Text(stringResource(R.string.sync_stop)) } },
+            dismissButton = { TextButton({ askStop = false }) { Text(stringResource(R.string.action_cancel)) } },
+        )
     }
 }

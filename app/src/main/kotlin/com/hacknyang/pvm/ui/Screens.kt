@@ -123,6 +123,7 @@ private fun noticeText(model: AppModel): String? = when (model.notice) {
     Notice.RESTORE_TOO_LARGE -> stringResource(R.string.restore_error_too_large)
     Notice.RESTORE_READ -> stringResource(R.string.restore_error_read)
     Notice.PRINT_FAILED -> stringResource(R.string.card_print_failed)
+    Notice.PICKER_MISSING -> stringResource(R.string.sync_picker_failed)
     Notice.UNEXPECTED -> stringResource(R.string.error_unexpected, model.noticeDetail)
 }
 

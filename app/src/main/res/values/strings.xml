@@ -497,4 +497,15 @@
     <string name="passkey_failed">처리하지 못했어요. 사이트에서 다시 시도해 주세요.</string>
     <string name="item_passkey">패스키</string>
     <string name="item_passkey_value">%1$s 에서 쓸 수 있어요</string>
+    <string name="sync_title">드라이브 자동 백업</string>
+    <string name="sync_setup">자동 백업 켜기</string>
+    <string name="sync_setup_detail">구글 드라이브 같은 곳에 파일 하나를 정해 두면, 바뀐 게 있을 때 금고를 잠글 때마다 그 파일을 새로 덮어써요.</string>
+    <string name="sync_on">자동 백업 켜짐</string>
+    <string name="sync_waiting">%1$s 에 다음에 잠글 때 처음 저장해요</string>
+    <string name="sync_saved">%1$s 에 %2$s 저장, 다시 읽어 확인함</string>
+    <string name="sync_failed">%1$s 에 저장하지 못했어요. 다음에 잠글 때 다시 시도해요.</string>
+    <string name="sync_change">저장할 곳 바꾸기</string>
+    <string name="sync_stop">자동 백업 끄기</string>
+    <string name="sync_stop_body">이미 저장된 파일은 그대로 남아요. 이 폰에서 더 이상 덮어쓰지 않을 뿐이에요.</string>
+    <string name="sync_picker_failed">저장할 곳을 고르는 화면을 열지 못했어요.</string>
 </resources>
