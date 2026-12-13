@@ -550,4 +550,7 @@
     <string name="import_not_list">비밀번호 목록 CSV 파일이 아니에요. 다른 앱의 \'비밀번호 내보내기\'로 만든 파일을 골라 주세요.</string>
     <string name="change_at_site">이 사이트에서 비밀번호 바꾸러 가기</string>
     <string name="change_at_site_detail">%1$s 의 비밀번호 바꾸기 화면을 브라우저로 열어요. 바꾼 뒤 돌아와서 고치기로 새 비밀번호를 저장하세요. 금고는 그동안 잠겨요.</string>
+    <string name="health_summary_ok">손볼 비밀번호가 없어요</string>
+    <string name="health_summary_bad">손볼 곳이 %1$d개 있어요</string>
+    <string name="health_summary_detail">약한 것, 겹치는 것, 오래된 것을 살펴봤어요 (%1$d개)</string>
 </resources>

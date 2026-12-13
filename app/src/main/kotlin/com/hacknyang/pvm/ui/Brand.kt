@@ -40,7 +40,7 @@ object Brand {
      */
     val Accent = Color(0xFF60A5FA)
     val AccentDeep = Color(0xFF1D4ED8)
-    val AccentMist = Color(0xFFEEF4FF)
+    val AccentMist = Color(0xFFEAF1FF)
 
     /** The series mark only: the orange of the cat's padlock, "PVC" and the paw. Nowhere else. */
     val Mark = Color(0xFFFFA01E)
@@ -53,7 +53,14 @@ object Brand {
 
     val Danger = Color(0xFFC62F2F)
     val DangerMist = Color(0xFFFDEDED)
-    val Good = Color(0xFF167A4F)
+    /**
+     * Safety green, pale and calm (HackNyang, 2026-12-13: deep green reads childish). Used only for
+     * "safe / passed" signals, never as a brand colour. [Good] for icons and bars, [GoodInk] for
+     * words on white (4.5:1), [GoodMist] as a soft ground.
+     */
+    val Good = Color(0xFF3DAE7C)
+    val GoodInk = Color(0xFF1F7A55)
+    val GoodMist = Color(0xFFEAF7F0)
 
     // Robot head
     internal val Helmet = Color(0xFFEEF1F5)

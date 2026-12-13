@@ -267,7 +267,7 @@ fun SeriesCard(modifier: Modifier = Modifier, title: String? = null, content: @C
         }
         // Flat white with a hairline: quiet, like the grouped lists of professional apps.
         Surface(
-            shape = RoundedCornerShape(12.dp),
+            shape = RoundedCornerShape(16.dp),
             color = MaterialTheme.colorScheme.surface,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             modifier = Modifier.fillMaxWidth(),
@@ -293,7 +293,7 @@ fun SeriesRow(
     onClick: (() -> Unit)? = null,
 ) {
     Column {
-        if (!first) HorizontalDivider(Modifier.padding(start = if (icon != null) 58.dp else 14.dp), thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
+        if (!first) HorizontalDivider(Modifier.padding(start = if (icon != null) 62.dp else 14.dp), thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
         Row(
             Modifier
                 .fillMaxWidth()
@@ -304,7 +304,7 @@ fun SeriesRow(
         ) {
             if (icon != null) {
                 // The icon sits in a soft tile of its own colour, as on the series cards.
-                Box(Modifier.size(30.dp).background(tint.copy(alpha = 0.10f), RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(34.dp).background(tint.copy(alpha = 0.11f), RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
                     Icon(icon, null, Modifier.size(18.dp), tint = if (enabled) tint else tint.copy(alpha = 0.4f))
                 }
                 Spacer(Modifier.width(14.dp))

@@ -51,8 +51,8 @@ import com.hacknyang.pvm.policy.PasswordGenerator.Style
 private fun strengthLook(s: Strength): Pair<Color, String> = when (s) {
     Strength.WEAK -> MaterialTheme.colorScheme.error to stringResource(R.string.gen_strength_weak)
     Strength.FAIR -> Color(0xFFD97706) to stringResource(R.string.gen_strength_fair)
-    Strength.STRONG -> Color(0xFF16A34A) to stringResource(R.string.gen_strength_strong)
-    Strength.VERY_STRONG -> Color(0xFF15803D) to stringResource(R.string.gen_strength_very_strong)
+    Strength.STRONG -> Color(0xFF7BCBA4) to stringResource(R.string.gen_strength_strong)
+    Strength.VERY_STRONG -> Brand.Good to stringResource(R.string.gen_strength_very_strong)
 }
 
 /** Four short segments, filled up to the level, then the level in words. */
@@ -72,7 +72,12 @@ internal fun StrengthBar(bits: Double) {
             }
         }
         Spacer(Modifier.width(10.dp))
-        Text(words, style = MaterialTheme.typography.labelLarge, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = color)
+        // Words in a darker ink of the same family so they stay readable on white.
+        val ink = when (level) {
+            Strength.STRONG, Strength.VERY_STRONG -> if (androidx.compose.foundation.isSystemInDarkTheme()) Brand.Good else Brand.GoodInk
+            else -> color
+        }
+        Text(words, style = MaterialTheme.typography.labelLarge, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = ink)
     }
 }
 

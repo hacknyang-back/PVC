@@ -363,6 +363,33 @@ private fun HealthSection(model: AppModel, health: PasswordHealth.Report) {
         SmallGrey(stringResource(R.string.health_none))
         return
     }
+    // One summary line on top, as the watch screens of rival apps: pale green when all is well.
+    run {
+        val issues = health.weak.size + health.reusedCount + health.old.size
+        val dark = androidx.compose.foundation.isSystemInDarkTheme()
+        val ok = issues == 0
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = if (dark) MaterialTheme.colorScheme.surface else if (ok) Brand.GoodMist else Brand.DangerMist.copy(alpha = 0.6f),
+            border = BorderStroke(1.dp, if (ok) Brand.Good.copy(alpha = 0.25f) else Brand.Danger.copy(alpha = 0.18f)),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(44.dp).background(if (ok) Brand.Good.copy(alpha = 0.16f) else Brand.Danger.copy(alpha = 0.10f), androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) {
+                    Icon(if (ok) LineIcons.Shield else LineIcons.Alert, null, Modifier.size(24.dp), tint = if (ok) Brand.Good else Brand.Danger)
+                }
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        if (ok) stringResource(R.string.health_summary_ok) else stringResource(R.string.health_summary_bad, issues),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = if (ok) (if (dark) Brand.Good else Brand.GoodInk) else MaterialTheme.colorScheme.error,
+                    )
+                    Text(stringResource(R.string.health_summary_detail, health.checked), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+    }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         for ((kind, count, label) in listOf(
             Triple(HealthKind.WEAK, health.weak.size, R.string.health_weak),
@@ -371,15 +398,17 @@ private fun HealthSection(model: AppModel, health: PasswordHealth.Report) {
         )) {
             val bad = count > 0
             val tint = if (bad) Brand.Danger else Brand.Good
+            val dark = androidx.compose.foundation.isSystemInDarkTheme()
+            // Nothing to fix: a pale green card. Something to fix: white with the count in red.
             Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, if (open == kind) tint else MaterialTheme.colorScheme.outlineVariant),
+                shape = RoundedCornerShape(14.dp),
+                color = if (bad || dark) MaterialTheme.colorScheme.surface else Brand.GoodMist,
+                border = BorderStroke(1.dp, if (open == kind) tint else if (bad || dark) MaterialTheme.colorScheme.outlineVariant else Brand.Good.copy(alpha = 0.25f)),
                 modifier = Modifier.weight(1f).clickable(enabled = bad, role = Role.Button) { open = if (open == kind) null else kind },
             ) {
                 Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("$count", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = if (bad) tint else MaterialTheme.colorScheme.onSurface)
+                        Text("$count", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = if (bad) tint else if (dark) Brand.Good else Brand.GoodInk)
                         Spacer(Modifier.weight(1f))
                         Icon(if (bad) LineIcons.Alert else LineIcons.Check, null, Modifier.size(18.dp), tint = tint)
                     }

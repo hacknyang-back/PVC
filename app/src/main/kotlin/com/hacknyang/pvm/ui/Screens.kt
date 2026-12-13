@@ -496,7 +496,7 @@ private fun StepRow(number: Int, title: String, detail: String, first: Boolean =
 @Composable
 private fun DoneBadge() {
     Box(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 4.dp), contentAlignment = Alignment.Center) {
-        Box(Modifier.size(104.dp).background(Brand.Good.copy(alpha = 0.12f), CircleShape), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(104.dp).background(Brand.GoodMist, CircleShape), contentAlignment = Alignment.Center) {
             Box(Modifier.size(72.dp).background(Brand.Good, CircleShape), contentAlignment = Alignment.Center) {
                 Icon(LineIcons.Check, null, Modifier.size(40.dp), tint = Color.White)
             }
