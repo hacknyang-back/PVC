@@ -84,12 +84,11 @@ fun Mascot(size: Dp, modifier: Modifier = Modifier, badge: Boolean = true) {
         drawOval(Color.White.copy(alpha = 0.75f), p(14f, 22f), Size(26f * s, 9f * s))
         // Visor, with a faint gloss line.
         drawRoundRect(Brand.Visor, p(10f, 37f), Size(66f * s, 28f * s), CornerRadius(14f * s))
-        drawLine(Color.White.copy(alpha = 0.10f), p(20f, 40.5f), p(66f, 40.5f), 1.6f * s, StrokeCap.Round)
         // Eyes: a soft glow, a solid disc, one highlight.
-        for (x in listOf(28f, 58f)) {
-            drawCircle(Brush.radialGradient(listOf(Brand.Accent.copy(alpha = 0.5f), Color.Transparent), p(x, 51f), 15f * s), 15f * s, p(x, 51f))
-            drawOval(Brand.Accent, p(x - 9.5f, 40.5f), Size(19f * s, 21f * s))
-            drawCircle(Color.White.copy(alpha = 0.9f), 2.6f * s, p(x - 3.5f, 46.5f))
+        // Small upright eyes, set wide: small is what makes him friendly (HackNyang, 2026-12-13).
+        for (x in listOf(27f, 59f)) {
+            drawOval(Brand.Accent.copy(alpha = 0.22f), p(x - 6.5f, 43f), Size(13f * s, 16f * s))
+            drawOval(Brand.Accent, p(x - 4f, 45.5f), Size(8f * s, 11f * s))
         }
         if (badge) {
             // A standing padlock at the lower right: silver shackle, amber body, dark keyhole.
