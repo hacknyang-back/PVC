@@ -71,6 +71,7 @@ fun App(model: AppModel) {
         is Screen.Home -> HomeScreen(model, screen.summary)
         is Screen.Settings -> SettingsScreen(model, screen.status)
         is Screen.Guard -> GuardScreen(model, screen.status, screen.record, screen.appVersion)
+        is Screen.Generator -> GeneratorScreen(model)
         Screen.CurrentPassword -> CurrentPasswordScreen(model, remainingSeconds(model.waitUntilElapsed)) { WaitBox(it) }
         is Screen.ItemView -> ItemViewScreen(model, screen.item)
         is Screen.ItemEdit -> ItemEditScreen(model, screen)

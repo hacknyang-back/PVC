@@ -157,6 +157,9 @@ sealed interface Screen {
     data object CurrentPassword : Screen
     class ItemView(val item: VaultItem) : Screen
 
+    /** The "만들기" tab. Nothing it makes is stored. */
+    data object Generator : Screen
+
     /** [original] null means a new item of [kind]. */
     class ItemEdit(val original: VaultItem?, val kind: ItemKind) : Screen {
         val draft = ItemDraft(original, kind)
@@ -685,6 +688,11 @@ class AppModel(app: Application) : AndroidViewModel(app) {
 
     fun openSettings() = work { show(settings()) }
 
+    fun openGenerator() {
+        copied = null
+        screen = Screen.Generator
+    }
+
     /** "금고냥은 이렇게 지켜요": the same live status, plus the shipped verification record. */
     fun openGuard() = work {
         val status = settings().status
@@ -836,8 +844,8 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     fun copy(item: VaultItem, what: CopyWhat) = copyText(item, if (what == CopyWhat.PASSWORD) item.password else item.username, what)
 
     /** Copies [text] from [item] as sensitive, and tries to clear it after 30 seconds. */
-    fun copyText(item: VaultItem, text: String, what: CopyWhat = CopyWhat.OTHER) {
-        markUsed(item)
+    fun copyText(item: VaultItem?, text: String, what: CopyWhat = CopyWhat.OTHER) {
+        if (item != null) markUsed(item)
         val clip = ClipData.newPlainText(CLIP_LABEL, text)
         clip.description.extras = PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE", true) }
         getApplication<Application>().getSystemService(ClipboardManager::class.java).setPrimaryClip(clip)

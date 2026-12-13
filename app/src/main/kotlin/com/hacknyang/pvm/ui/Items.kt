@@ -264,12 +264,12 @@ internal fun HomeScreen(model: AppModel, summary: HomeSummary) {
         stringResource(R.string.home_title),
         busy = model.busy,
         header = {
-            // Settings sit at the top, next to lock, so they are found without scrolling a long list.
+            // Adding and locking sit at the top; settings moved to the tab bar.
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Mascot(40.dp)
                 Spacer(Modifier.width(10.dp))
                 Text(stringResource(R.string.home_title), style = MaterialTheme.typography.titleLarge, color = Color.White, modifier = Modifier.weight(1f).semantics { heading() })
-                BandAction(stringResource(R.string.home_settings_short), LineIcons.Sliders, enabled = !model.busy) { model.openSettings() }
+                BandAction(stringResource(R.string.home_add_short), LineIcons.Plus, enabled = !model.busy) { choosingKind = true }
                 BandAction(stringResource(R.string.home_lock), LineIcons.Lock) { model.lock(byOwner = true) }
             }
             if (summary.items.isNotEmpty()) {
@@ -279,10 +279,8 @@ internal fun HomeScreen(model: AppModel, summary: HomeSummary) {
                 }
             }
         },
-        bottom = {
-            CopiedLine(model)
-            BigButton(stringResource(R.string.home_add), enabled = !model.busy) { choosingKind = true }
-        },
+        bottom = if (model.copied != null) { { CopiedLine(model) } } else null,
+        tabs = { TabBar(model, Tab.VAULT) },
     ) {
         // One line each, most important first. The full state is at the bottom of the page.
         when {
@@ -304,7 +302,8 @@ internal fun HomeScreen(model: AppModel, summary: HomeSummary) {
                     HomeFilter.CARD to R.string.home_kind_card,
                     HomeFilter.IDENTITY to R.string.home_kind_identity,
                     HomeFilter.WIFI to R.string.home_kind_wifi,
-                )) {
+                    // Only the kinds this vault holds, so the row stays short.
+                ).filter { (f, _) -> f == HomeFilter.ALL || f == model.filter || summary.items.any { f.accepts(it) } }) {
                     FilterChip(
                         selected = model.filter == filter,
                         onClick = { model.filter = filter },
@@ -346,9 +345,25 @@ internal fun HomeScreen(model: AppModel, summary: HomeSummary) {
             }
             if (shown.isEmpty()) {
                 Body(stringResource(R.string.home_no_match))
-            } else {
+            } else if (model.byName || model.query.isNotBlank()) {
                 SeriesCard {
                     shown.forEachIndexed { i, item -> ItemRow(model, item, first = i == 0) }
+                }
+            } else {
+                // Grouped: favourites, then what was used in the last week, then the rest by name.
+                val weekAgo = Instant.now().minusSeconds(7 * 24 * 3600L)
+                val (favorites, others) = shown.partition { it.favorite }
+                val (recent, rest) = others.partition { (summary.lastUsed[it.id] ?: Instant.EPOCH).isAfter(weekAgo) }
+                for ((group, title) in listOf(
+                    favorites to R.string.home_group_favorite,
+                    recent to R.string.home_group_recent,
+                    rest.sortedBy { it.title.lowercase() } to R.string.home_group_rest,
+                )) {
+                    if (group.isNotEmpty()) {
+                        SeriesCard(title = stringResource(title, group.size)) {
+                            group.forEachIndexed { i, item -> ItemRow(model, item, first = i == 0) }
+                        }
+                    }
                 }
             }
         }
@@ -641,54 +656,12 @@ private fun TotpCard(model: AppModel, item: VaultItem) {
 /** Picks a generated password. What it shows lives only in this dialog. */
 @Composable
 private fun GeneratorDialog(onUse: (String) -> Unit, onClose: () -> Unit) {
-    var style by remember { mutableStateOf(PasswordGenerator.Style.STRONG) }
-    var length by remember { mutableIntStateOf(PasswordGenerator.Style.STRONG.defaultLength) }
-    var made by remember { mutableStateOf(PasswordGenerator.generate(style, length)) }
-    val remake = { made = PasswordGenerator.generate(style, length) }
+    val state = remember { GeneratorState() }
     AlertDialog(
         onDismissRequest = onClose,
         title = { Text(stringResource(R.string.gen_title)) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
-                    Text(made, Modifier.padding(14.dp), style = MaterialTheme.typography.titleLarge, fontFamily = FontFamily.Monospace)
-                }
-                for ((option, label) in listOf(
-                    PasswordGenerator.Style.STRONG to R.string.gen_strong,
-                    PasswordGenerator.Style.EASY to R.string.gen_easy,
-                    PasswordGenerator.Style.DIGITS to R.string.gen_digits,
-                )) {
-                    FilterChip(
-                        selected = style == option,
-                        onClick = {
-                            style = option
-                            length = option.defaultLength
-                            remake()
-                        },
-                        label = { Text(stringResource(label)) },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                    )
-                }
-                if (style == PasswordGenerator.Style.DIGITS) Text(stringResource(R.string.gen_digits_note), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(stringResource(R.string.gen_length, length), Modifier.weight(1f))
-                    SmallButton(stringResource(R.string.gen_shorter)) {
-                        if (length > style.minLength) {
-                            length--
-                            remake()
-                        }
-                    }
-                    SmallButton(stringResource(R.string.gen_longer)) {
-                        if (length < style.maxLength) {
-                            length++
-                            remake()
-                        }
-                    }
-                }
-                SmallButton(stringResource(R.string.gen_again), Modifier.fillMaxWidth()) { remake() }
-            }
-        },
-        confirmButton = { TextButton({ onUse(made) }) { Text(stringResource(R.string.gen_use)) } },
+        text = { Column(Modifier.verticalScroll(rememberScrollState())) { GeneratorPanel(state) } },
+        confirmButton = { TextButton({ onUse(state.made) }) { Text(stringResource(R.string.gen_use)) } },
         dismissButton = { TextButton(onClose) { Text(stringResource(R.string.action_cancel)) } },
     )
 }

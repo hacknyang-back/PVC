@@ -192,9 +192,11 @@ fun BrandPill(text: String) {
 fun Page(
     title: String,
     busy: Boolean,
-    bottom: @Composable ColumnScope.() -> Unit,
+    bottom: (@Composable ColumnScope.() -> Unit)?,
     actions: @Composable () -> Unit = {},
     header: (@Composable ColumnScope.() -> Unit)? = null,
+    /** The tab bar of an open vault, under everything else. */
+    tabs: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val keyboardUp = WindowInsets.isImeVisible
@@ -223,9 +225,10 @@ fun Page(
                 if (busy) Text(stringResource(R.string.busy_working), color = MaterialTheme.colorScheme.primary)
                 Spacer(Modifier.height(8.dp))
                 // With the keyboard up there is too little room to pin the buttons: they scroll with the page.
-                if (keyboardUp) Column(Modifier.padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp), content = bottom)
+                if (keyboardUp && bottom != null) Column(Modifier.padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp), content = bottom)
             }
-            if (!keyboardUp) Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = bottom)
+            if (!keyboardUp && bottom != null) Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = bottom)
+            if (!keyboardUp && tabs != null) tabs()
         }
     }
 }

@@ -443,4 +443,23 @@
     <string name="item_totp_key">2단계 인증 키</string>
     <string name="item_totp_key_hint">사이트가 2단계 인증을 켤 때 보여주는 설정 키(영문과 숫자)를 붙여 넣으세요. otpauth:// 주소도 돼요.</string>
     <string name="item_totp_key_bad">2단계 인증 키가 맞지 않아요. 영문 A~Z와 숫자 2~7로 된 16자 이상의 키인지 확인해 주세요.</string>
-    <string name="copied_other">복사했어요. 30초 뒤에 지우기를 시도해요.</string></resources>
+    <string name="copied_other">복사했어요. 30초 뒤에 지우기를 시도해요.</string>    <string name="home_add_short">추가</string>
+    <string name="home_group_favorite">즐겨찾기 %1$d</string>
+    <string name="home_group_recent">최근 7일 동안 쓴 것 %1$d</string>
+    <string name="home_group_rest">나머지 %1$d</string>
+    <string name="tab_vault">금고</string>
+    <string name="tab_make">만들기</string>
+    <string name="tab_guard">보안</string>
+    <string name="tab_settings">설정</string>
+    <string name="gen_strength_weak">약해요</string>
+    <string name="gen_strength_fair">보통이에요</string>
+    <string name="gen_strength_strong">강해요</string>
+    <string name="gen_strength_very_strong">아주 강해요</string>
+    <string name="gen_strong_short">강하게</string>
+    <string name="gen_readable_short">읽기 쉽게</string>
+    <string name="gen_easy_short">입력 쉽게</string>
+    <string name="gen_digits_short">숫자만</string>
+    <string name="gen_readable">소리 내어 읽기 쉬운 단어를 이어 붙여요. 다른 기기에 보고 입력할 때 좋아요.</string>
+    <string name="gen_words">단어 %1$d개</string>
+    <string name="gen_copy">복사하기</string>
+    <string name="gen_not_saved">여기서 만든 비밀번호는 어디에도 저장되지 않아요. 복사해서 쓰거나, 항목을 고칠 때 비밀번호 칸 아래 \'만들기\'를 누르세요.</string></resources>

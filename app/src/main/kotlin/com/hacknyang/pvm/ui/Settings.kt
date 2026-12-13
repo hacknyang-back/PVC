@@ -82,7 +82,8 @@ internal fun SettingsScreen(model: AppModel, status: SecurityStatus) {
     Page(
         stringResource(R.string.settings_title),
         busy = model.busy,
-        bottom = { QuietButton(stringResource(R.string.action_back), enabled = !model.busy) { model.goHome() } },
+        bottom = null,
+        tabs = { TabBar(model, Tab.SETTINGS) },
     ) {
         if (model.passwordChanged) Info(stringResource(R.string.change_done))
         SeriesCard(title = stringResource(R.string.home_status_title)) {

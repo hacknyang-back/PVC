@@ -211,11 +211,12 @@ private val techCards = listOf(
 @Composable
 internal fun GuardScreen(model: AppModel, status: SecurityStatus, record: GuardRecord?, appVersion: String) {
     var showNames by remember { mutableStateOf(false) }
-    BackHandler { model.openSettings() }
+    BackHandler { model.goHome() }
     Page(
         stringResource(R.string.guard_title),
         busy = model.busy,
-        bottom = { QuietButton(stringResource(R.string.action_back), enabled = !model.busy) { model.openSettings() } },
+        bottom = null,
+        tabs = { TabBar(model, Tab.GUARD) },
         header = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Mascot(44.dp)
