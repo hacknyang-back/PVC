@@ -133,6 +133,7 @@ internal fun SettingsScreen(model: AppModel, status: SecurityStatus) {
         SeriesCard {
             SeriesRow(LineIcons.Shield, stringResource(R.string.guard_title), detail = stringResource(R.string.guard_entry_line), first = true, enabled = !model.busy, chevron = true) { model.openGuard() }
         }
+        AutofillRow(model)
         SeriesCard(title = stringResource(R.string.settings_lock)) {
             ActionRow(LineIcons.Key, stringResource(R.string.change_action), model, first = true) { model.openChangePassword() }
             if (home.bioOn) {
@@ -257,3 +258,29 @@ internal fun CurrentPasswordScreen(model: AppModel, waitSeconds: Long, waitBox: 
 }
 
 private enum class RestoreAsk { PRACTICE, RESTORE, REVERT, DELETE }
+
+/**
+ * Whether this app is the phone's autofill service, and the way to the system setting that picks
+ * one. Opening that setting leaves the app, so the vault locks as usual.
+ */
+@Composable
+private fun AutofillRow(model: AppModel) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val on = remember {
+        runCatching { context.getSystemService(android.view.autofill.AutofillManager::class.java)?.hasEnabledAutofillServices() == true }.getOrDefault(false)
+    }
+    SeriesCard {
+        SeriesRow(
+            LineIcons.Key,
+            stringResource(R.string.autofill_setting_title),
+            detail = stringResource(if (on) R.string.autofill_setting_on else R.string.autofill_setting_off),
+            first = true,
+            enabled = !model.busy && !on,
+            chevron = !on,
+        ) {
+            val intent = android.content.Intent(android.provider.Settings.ACTION_REQUEST_SET_AUTOFILL_SERVICE)
+                .setData(android.net.Uri.parse("package:" + context.packageName))
+            runCatching { context.startActivity(intent) }
+        }
+    }
+}

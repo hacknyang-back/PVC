@@ -16,8 +16,9 @@
         android:supportsRtl="true"
         tools:targetApi="31">
 
-        <!-- The only exported component is the launcher activity. AndroidX pulls in an exported
-             profile-installer receiver (guarded by the DUMP permission); it is not needed. -->
+        <!-- Exported components: the launcher activity, and the autofill service, which only the
+             system can bind (BIND_AUTOFILL_SERVICE). AndroidX pulls in an exported profile-installer
+             receiver (guarded by the DUMP permission); it is not needed. -->
         <receiver
             android:name="androidx.profileinstaller.ProfileInstallReceiver"
             tools:node="remove" />
@@ -45,5 +46,28 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- Autofill: offers one line in other apps' login forms. Reads nothing from the vault itself. -->
+        <service
+            android:name=".autofill.PvmAutofillService"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_AUTOFILL_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.autofill.AutofillService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.autofill"
+                android:resource="@xml/autofill_service" />
+        </service>
+
+        <!-- Opened only through the service's own PendingIntent. -->
+        <activity
+            android:name=".autofill.FillActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Pvm"
+            android:windowSoftInputMode="stateAlwaysHidden|adjustResize" />
     </application>
 </manifest>

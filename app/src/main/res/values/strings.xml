@@ -470,4 +470,16 @@
     <string name="health_none">점검할 로그인 비밀번호가 아직 없어요. 현관문이나 카드 비밀번호처럼 원래 짧은 번호는 점검하지 않아요.</string>
     <string name="health_weak_hint">짧거나 흔한 비밀번호예요. 항목을 눌러 \'만들기\'로 새 비밀번호를 만들고 사이트에서도 바꿔 주세요.</string>
     <string name="health_reused_hint">한 곳이 털리면 같은 비밀번호를 쓰는 다른 곳도 위험해요. 하나씩 다른 비밀번호로 바꿔 주세요.</string>
-    <string name="health_old_hint">오래된 비밀번호는 모르는 사이에 새어 나갔을 수 있어요. 중요한 곳부터 바꿔 주세요.</string></resources>
+    <string name="health_old_hint">오래된 비밀번호는 모르는 사이에 새어 나갔을 수 있어요. 중요한 곳부터 바꿔 주세요.</string>    <string name="autofill_offer">금고냥으로 채우기</string>
+    <string name="autofill_title">금고냥으로 채우기</string>
+    <string name="autofill_bio_title">금고냥으로 채우기</string>
+    <string name="autofill_unlock_body">지문이나 금고 비밀번호로 열면 이 화면에 맞는 아이디와 비밀번호를 골라 채울 수 있어요. 채운 뒤 금고는 바로 다시 잠겨요.</string>
+    <string name="autofill_wrong">열지 못했어요. 비밀번호를 확인하거나, 여러 번 틀렸다면 잠시 뒤에 다시 해 주세요.</string>
+    <string name="autofill_open_app">여기서는 열 수 없어요. 금고냥 앱을 직접 열어 주세요.</string>
+    <string name="autofill_fits">이 사이트에 맞는 항목</string>
+    <string name="autofill_none_fit">이 사이트 주소로 저장된 항목이 없어요. 이름으로 찾아보세요.</string>
+    <string name="autofill_others">다른 항목</string>
+    <string name="autofill_others_warning">저장된 주소가 %1$s 와 달라요. 가짜 사이트가 아닌지 꼭 확인하고 고르세요.</string>
+    <string name="autofill_setting_title">자동 채우기</string>
+    <string name="autofill_setting_on">켜져 있어요. 다른 앱 로그인 칸에 \'금고냥으로 채우기\'가 떠요.</string>
+    <string name="autofill_setting_off">꺼져 있어요. 누르면 폰 설정에서 금고냥을 고를 수 있어요.</string></resources>
