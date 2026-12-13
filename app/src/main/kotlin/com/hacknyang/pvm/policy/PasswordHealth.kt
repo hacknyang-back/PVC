@@ -61,8 +61,11 @@ object PasswordHealth {
     /** When the current password was set: when the last one was replaced, or when the item was made. */
     fun passwordSetAt(item: VaultItem): Instant = item.history.firstOrNull()?.replacedAt ?: item.createdAt
 
+    /** The items whose passwords are checked: accounts, devices and Wi-Fi, not in the trash. */
+    fun checkedItems(items: List<VaultItem>): List<VaultItem> = items.filter { it.trashedAt == null && it.kind in CHECKED && it.password.isNotEmpty() }
+
     fun check(items: List<VaultItem>, now: Instant): Report {
-        val live = items.filter { it.trashedAt == null && it.kind in CHECKED && it.password.isNotEmpty() }
+        val live = checkedItems(items)
         return Report(
             checked = live.size,
             weak = live.filter { isWeak(it.password) },

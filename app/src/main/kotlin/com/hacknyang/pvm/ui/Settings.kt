@@ -96,11 +96,7 @@ internal fun SettingsScreen(model: AppModel, status: SecurityStatus) {
             }
             StatusRow(keyOk, keyText, keyDetail, showDetail, first = true)
             StatusRow(
-                when (status.internet) {
-                    false -> true
-                    true -> false
-                    null -> null
-                },
+                status.internet != null,
                 stringResource(
                     when (status.internet) {
                         false -> R.string.status_internet_none

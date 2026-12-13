@@ -283,7 +283,7 @@
     <string name="status_key_unknown">금고 비밀번호: 이 폰에 묶여 있어요 (키가 있는 곳은 확인 못 함)</string>
     <string name="status_key_unbound">금고 비밀번호: 아직 이 폰에 묶이지 않았어요 (복구 카드 확인 필요)</string>
     <string name="status_internet_none">인터넷 권한: 없음 (설치된 앱의 권한 목록을 읽은 결과)</string>
-    <string name="status_internet_present">인터넷 권한: 있음. 이 앱은 인터넷 권한이 없어야 해요. 정식 배포본인지 확인해 주세요.</string>
+    <string name="status_internet_present">인터넷: 우리 서버는 없어요. 유출 확인처럼 누를 때만 쓰고, 비밀번호와 금고는 보내지 않아요.</string>
     <string name="status_internet_unknown">인터넷 권한: 확인 못 함</string>
     <string name="status_detail_show">자세히 보기</string>
     <string name="status_detail_hide">간단히 보기</string>
@@ -359,7 +359,7 @@
     <string name="guard_lead">무엇으로 지키는지, 그리고 어디까지 확인했는지 숨김없이 보여 드려요.</string>
     <string name="guard_now_title">지금 이 폰의 상태</string>
     <string name="guard_now_body">이 화면을 열 때마다 앱이 폰에서 직접 읽은 값이에요. 읽지 못하면 "확인 못 함"이라고 적어요.</string>
-    <string name="guard_now_internet_ok">인터넷: 권한 없음 · 이 앱은 밖으로 연결할 수 없어요</string>
+    <string name="guard_now_internet_ok">인터넷: 권한 없음. 이 앱은 밖으로 연결할 수 없어요</string>
     <string name="guard_now_key_unbound">금고 비밀번호 보호: 아직 묶이지 않았어요 · 복구 카드 확인을 마치면 켜져요</string>
     <string name="guard_promise_title">금고냥의 약속</string>
     <string name="promise_offline_title">인터넷을 쓰지 않아요</string>
@@ -508,4 +508,13 @@
     <string name="sync_stop">자동 백업 끄기</string>
     <string name="sync_stop_body">이미 저장된 파일은 그대로 남아요. 이 폰에서 더 이상 덮어쓰지 않을 뿐이에요.</string>
     <string name="sync_picker_failed">저장할 곳을 고르는 화면을 열지 못했어요.</string>
+    <string name="breach_action">유출된 비밀번호 확인</string>
+    <string name="breach_what_leaves">누를 때만 확인해요. 비밀번호는 보내지 않고, 비밀번호로 만든 지문의 앞 5글자만 보내요(Have I Been Pwned).</string>
+    <string name="breach_checking">알려진 유출 목록과 비교하고 있어요…</string>
+    <string name="breach_failed">확인하지 못했어요. 인터넷 연결을 확인하고 다시 해 주세요.</string>
+    <string name="breach_again">다시 확인하기</string>
+    <string name="breach_none">%1$d개 모두 알려진 유출 목록에 없어요</string>
+    <string name="breach_found">유출된 적 있는 비밀번호 %1$d개</string>
+    <string name="breach_times">유출 목록에서 %1$,d번 발견</string>
+    <string name="breach_found_hint">이 비밀번호는 다른 사람도 알 수 있어요. 눌러서 열고 새 비밀번호로 바꿔 주세요.</string>
 </resources>

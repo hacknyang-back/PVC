@@ -33,6 +33,7 @@ import com.hacknyang.pvm.session.FailureReport
 import com.hacknyang.pvm.session.Startup
 import com.hacknyang.pvm.session.UnlockResult
 import com.hacknyang.pvm.session.VaultSession
+import com.hacknyang.pvm.policy.PasswordHealth
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
@@ -338,6 +339,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         pendingCurrent = null
         passwordChanged = false
         holdingForPrint = false
+        breach = null
         inOnboarding = false
         onboardingPassword = null
         // The file picker of a restore or practice must not come back to a fingerprint prompt.
@@ -1202,7 +1204,40 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    override fun onCleared() {        worker.execute { session.lock() }
+    // --- leak check (Have I Been Pwned, only 5 letters of each fingerprint leave the phone) ---
+
+    sealed interface Breach {
+        data object Checking : Breach
+        data object Failed : Breach
+        /** Items found in a known leak, with how many times; dropped at the next lock. */
+        class Done(val found: List<Pair<VaultItem, Int>>, val checked: Int) : Breach
+    }
+
+    var breach: Breach? by mutableStateOf(null)
+        private set
+
+    fun checkBreaches() {
+        if (breach == Breach.Checking) return
+        breach = Breach.Checking
+        val started = epoch
+        worker.execute {
+            // Fingerprints are made while the vault is open; the network wait happens off the vault's thread.
+            val items = try { PasswordHealth.checkedItems(session.data().items) } catch (e: Exception) { emptyList() }
+            val hashes = items.associate { it.id.toString() to com.hacknyang.pvm.policy.BreachCheck.sha1Hex(it.password) }
+            Thread {
+                val result: Breach = try {
+                    val counts = com.hacknyang.pvm.policy.BreachCheck.check(hashes)
+                    Breach.Done(items.mapNotNull { item -> counts[item.id.toString()]?.takeIf { it > 0 }?.let { item to it } }, items.size)
+                } catch (e: Exception) {
+                    Breach.Failed
+                }
+                main.post { if (epoch == started) breach = result }
+            }.start()
+        }
+    }
+
+    override fun onCleared() {
+        worker.execute { session.lock() }
         worker.shutdown()
     }
 }

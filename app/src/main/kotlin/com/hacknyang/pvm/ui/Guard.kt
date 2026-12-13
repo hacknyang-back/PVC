@@ -334,7 +334,7 @@ private fun StatusCard(status: SecurityStatus, showNames: Boolean) {
     val home = status.home
     SeriesCard {
         StatusRow(
-            when (status.internet) { false -> true; true -> false; null -> null },
+            status.internet != null,
             stringResource(when (status.internet) { false -> R.string.guard_now_internet_ok; true -> R.string.status_internet_present; null -> R.string.status_internet_unknown }),
             "android.permission.INTERNET",
             showNames,
@@ -416,5 +416,33 @@ private fun HealthSection(model: AppModel, health: PasswordHealth.Report) {
         }))
     } else {
         SmallGrey(stringResource(R.string.health_body, health.checked))
+    }
+    BreachBlock(model)
+}
+
+/** The leak check: runs only on a tap, and says exactly what leaves the phone. */
+@Composable
+private fun BreachBlock(model: AppModel) {
+    when (val b = model.breach) {
+        null -> SeriesCard {
+            SeriesRow(LineIcons.Shield, stringResource(R.string.breach_action), detail = stringResource(R.string.breach_what_leaves), first = true, enabled = !model.busy, chevron = true) {
+                model.checkBreaches()
+            }
+        }
+        AppModel.Breach.Checking -> SmallGrey(stringResource(R.string.breach_checking))
+        AppModel.Breach.Failed -> {
+            Warning(stringResource(R.string.breach_failed))
+            SeriesCard { SeriesRow(LineIcons.Shield, stringResource(R.string.breach_again), first = true, chevron = true) { model.checkBreaches() } }
+        }
+        is AppModel.Breach.Done -> if (b.found.isEmpty()) {
+            SeriesCard { SeriesRow(LineIcons.Check, stringResource(R.string.breach_none, b.checked), first = true, tint = Brand.Good) }
+        } else {
+            SeriesCard(title = stringResource(R.string.breach_found, b.found.size)) {
+                b.found.forEachIndexed { i, (item, times) ->
+                    SeriesRow(LineIcons.Alert, item.title, stringResource(R.string.breach_times, times), first = i == 0, tint = Brand.Danger, chevron = true) { model.openItem(item) }
+                }
+            }
+            SmallGrey(stringResource(R.string.breach_found_hint))
+        }
     }
 }
