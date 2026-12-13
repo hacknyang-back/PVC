@@ -520,4 +520,14 @@
     <string name="icons_title">사이트 아이콘 보기</string>
     <string name="icons_off">꺼져 있어요. 켜면 목록에 사이트 아이콘이 보여요.</string>
     <string name="icons_on">켜져 있어요. 아이콘은 각 사이트에서 직접 받아요. 사이트는 아이콘을 받아 갔다는 것만 알 수 있고, 아이디와 비밀번호는 보내지 않아요.</string>
+    <string name="news_action">해킹 사고와 2단계 인증 소식 받기</string>
+    <string name="news_what">공개된 전체 목록을 내려받아 폰 안에서 비교해요. 내 사이트 목록이나 비밀번호는 보내지 않아요.</string>
+    <string name="news_loading">공개 목록을 내려받아 비교하고 있어요…</string>
+    <string name="news_no_breach">해킹 사고 뒤에 그대로 둔 비밀번호는 없어요</string>
+    <string name="news_breached">해킹 사고 뒤에 안 바꾼 비밀번호 %1$d개</string>
+    <string name="news_breached_line">%1$s 사고, %2$s 알려짐</string>
+    <string name="news_breached_hint">이 사이트는 해킹 사고가 알려진 뒤에도 비밀번호가 그대로예요. 눌러서 열고 바꿔 주세요.</string>
+    <string name="news_codes">2단계 인증을 켤 수 있는 곳 %1$d개</string>
+    <string name="news_codes_hint">이 사이트들은 인증 앱 코드(OTP)를 지원해요. 사이트에서 2단계 인증을 켜고, 나온 키를 항목 편집의 2단계 인증 키에 넣으면 금고냥이 코드를 보여 줘요.</string>
+    <string name="news_sources">자료: Have I Been Pwned 공개 사고 목록, 2FA Directory(2factorauth)</string>
 </resources>

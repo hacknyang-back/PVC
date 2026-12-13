@@ -418,6 +418,44 @@ private fun HealthSection(model: AppModel, health: PasswordHealth.Report) {
         SmallGrey(stringResource(R.string.health_body, health.checked))
     }
     BreachBlock(model)
+    NewsBlock(model)
+}
+
+/** Breached sites and sites that offer sign-in codes, from whole public lists compared on the phone. */
+@Composable
+private fun NewsBlock(model: AppModel) {
+    when (val n = model.news) {
+        null -> SeriesCard {
+            SeriesRow(LineIcons.Download, stringResource(R.string.news_action), detail = stringResource(R.string.news_what), first = true, enabled = !model.busy, chevron = true) { model.loadSiteNews() }
+        }
+        AppModel.News.Loading -> SmallGrey(stringResource(R.string.news_loading))
+        AppModel.News.Failed -> {
+            Warning(stringResource(R.string.breach_failed))
+            SeriesCard { SeriesRow(LineIcons.Download, stringResource(R.string.breach_again), first = true, chevron = true) { model.loadSiteNews() } }
+        }
+        is AppModel.News.Done -> {
+            if (n.breached.isEmpty()) {
+                SeriesCard { SeriesRow(LineIcons.Check, stringResource(R.string.news_no_breach), first = true, tint = Brand.Good) }
+            } else {
+                SeriesCard(title = stringResource(R.string.news_breached, n.breached.size)) {
+                    n.breached.forEachIndexed { i, (item, b) ->
+                        val date = java.time.format.DateTimeFormatter.ofPattern("yyyy년 M월").withZone(java.time.ZoneId.systemDefault()).format(b.added)
+                        SeriesRow(LineIcons.Alert, item.title, stringResource(R.string.news_breached_line, b.title, date), first = i == 0, tint = Brand.Danger, chevron = true) { model.openItem(item) }
+                    }
+                }
+                SmallGrey(stringResource(R.string.news_breached_hint))
+            }
+            if (n.canAddCodes.isNotEmpty()) {
+                SeriesCard(title = stringResource(R.string.news_codes, n.canAddCodes.size)) {
+                    n.canAddCodes.forEachIndexed { i, item ->
+                        SeriesRow(LineIcons.Shield, item.title, item.username.ifEmpty { null }, first = i == 0, chevron = true) { model.openItem(item) }
+                    }
+                }
+                SmallGrey(stringResource(R.string.news_codes_hint))
+            }
+            SmallGrey(stringResource(R.string.news_sources))
+        }
+    }
 }
 
 /** The leak check: runs only on a tap, and says exactly what leaves the phone. */

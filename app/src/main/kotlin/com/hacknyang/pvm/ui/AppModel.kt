@@ -340,6 +340,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         passwordChanged = false
         holdingForPrint = false
         breach = null
+        news = null
         inOnboarding = false
         onboardingPassword = null
         // The file picker of a restore or practice must not come back to a fingerprint prompt.
@@ -1234,6 +1235,53 @@ class AppModel(app: Application) : AndroidViewModel(app) {
                 main.post { if (epoch == started) breach = result }
             }.start()
         }
+    }
+
+    // --- site news: whole public lists downloaded, compared on the phone ---
+
+    sealed interface News {
+        data object Loading : News
+        data object Failed : News
+        class Done(val breached: List<Pair<VaultItem, com.hacknyang.pvm.policy.SiteNews.Breach>>, val canAddCodes: List<VaultItem>) : News
+    }
+
+    var news: News? by mutableStateOf(null)
+        private set
+
+    fun loadSiteNews() {
+        if (news == News.Loading) return
+        news = News.Loading
+        val started = epoch
+        Thread {
+            val lists = try {
+                val b = org.json.JSONArray(com.hacknyang.pvm.policy.SiteNews.get(com.hacknyang.pvm.policy.SiteNews.BREACHES_URL))
+                val breaches = (0 until b.length()).mapNotNull { i ->
+                    val o = b.getJSONObject(i)
+                    if (o.optBoolean("IsSpamList") || o.optBoolean("IsFabricated") || o.optBoolean("IsRetired")) return@mapNotNull null
+                    val added = runCatching { java.time.Instant.parse(o.getString("AddedDate")) }.getOrNull() ?: return@mapNotNull null
+                    com.hacknyang.pvm.policy.SiteNews.Breach(o.optString("Title"), o.optString("Domain"), added)
+                }
+                val t = org.json.JSONArray(com.hacknyang.pvm.policy.SiteNews.get(com.hacknyang.pvm.policy.SiteNews.TOTP_SITES_URL))
+                val domains = (0 until t.length()).flatMap { i ->
+                    val o = t.optJSONArray(i)?.optJSONObject(1) ?: return@flatMap emptyList()
+                    val extra = o.optJSONArray("additional-domains")
+                    listOf(o.optString("domain")) + (0 until (extra?.length() ?: 0)).map { extra!!.optString(it) }
+                }.filter { it.isNotBlank() }
+                breaches to domains
+            } catch (e: Exception) {
+                null
+            }
+            // Comparing needs the open vault: back on the vault's thread.
+            worker.execute {
+                val result: News = if (lists == null) News.Failed else try {
+                    val items = session.data().items
+                    News.Done(com.hacknyang.pvm.policy.SiteNews.breached(items, lists.first), com.hacknyang.pvm.policy.SiteNews.canAddCodes(items, lists.second))
+                } catch (e: Exception) {
+                    News.Failed
+                }
+                main.post { if (epoch == started) news = result }
+            }
+        }.start()
     }
 
     override fun onCleared() {
