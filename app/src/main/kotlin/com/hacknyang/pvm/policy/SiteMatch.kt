@@ -38,6 +38,12 @@ object SiteMatch {
         return s.removePrefix("www.")
     }
 
+    /** A name nobody can own as a whole: a top-level domain, or one like "co.kr". */
+    fun isPublicSuffix(name: String): Boolean {
+        val labels = name.trim('.').split('.').filter { it.isNotEmpty() }
+        return labels.size <= 1 || (labels.size == 2 && labels[1].length == 2 && labels[0] in SECOND_LEVEL)
+    }
+
     fun registrable(host: String): String {
         val labels = host.trim('.').split('.').filter { it.isNotEmpty() }
         if (labels.size <= 2) return labels.joinToString(".")

@@ -533,7 +533,7 @@ internal fun ItemViewScreen(model: AppModel, item: VaultItem) {
         // A card's number and a Wi-Fi's name come before its PIN or password; other kinds after.
         val fieldsFirst = item.kind == ItemKind.CARD || item.kind == ItemKind.WIFI
         val extraCard: @Composable () -> Unit = {
-            val extra = ItemTemplates.merged(item.kind, item.fields).filter { it.value.isNotEmpty() }
+            val extra = ItemTemplates.merged(item.kind, item.fields).filter { it.value.isNotEmpty() && it.name !in com.hacknyang.pvm.policy.WebAuthn.FIELD_NAMES }
             if (extra.isNotEmpty()) {
                 SeriesCard {
                     extra.forEachIndexed { i, field ->
@@ -589,6 +589,9 @@ internal fun ItemViewScreen(model: AppModel, item: VaultItem) {
             Text(stringResource(R.string.item_tap_to_copy), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 6.dp))
         }
         if (item.totp.isNotEmpty()) TotpCard(model, item)
+        com.hacknyang.pvm.policy.WebAuthn.Passkey.from(item.fields)?.let { pk ->
+            SeriesCard { FieldRow(stringResource(R.string.item_passkey), stringResource(R.string.item_passkey_value, pk.rpId), first = true, onCopy = null) }
+        }
         if (!fieldsFirst) extraCard()
         if (item.notes.isNotEmpty()) {
             SeriesCard { FieldRow(stringResource(R.string.item_notes), item.notes, first = true, onCopy = null) }
@@ -741,6 +744,8 @@ internal fun ItemEditScreen(model: AppModel, screen: Screen.ItemEdit) {
         }
         if (kind.hasUsername) SecretField(stringResource(R.string.item_username), draft.username, FieldKind.PLAIN) { draft.username = it }
         draft.fields.forEachIndexed { i, field ->
+            // A passkey's parts are kept as they are; they are not typed by hand.
+            if (field.name in com.hacknyang.pvm.policy.WebAuthn.FIELD_NAMES) return@forEachIndexed
             SecretField(field.name, field.value, if (field.secret) FieldKind.PASSWORD_SHOWN else FieldKind.PLAIN) { draft.setField(i, it) }
         }
         if (kind.hasPassword) {

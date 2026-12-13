@@ -443,7 +443,8 @@
     <string name="item_totp_key">2단계 인증 키</string>
     <string name="item_totp_key_hint">사이트가 2단계 인증을 켤 때 보여주는 설정 키(영문과 숫자)를 붙여 넣으세요. otpauth:// 주소도 돼요.</string>
     <string name="item_totp_key_bad">2단계 인증 키가 맞지 않아요. 영문 A~Z와 숫자 2~7로 된 16자 이상의 키인지 확인해 주세요.</string>
-    <string name="copied_other">복사했어요. 30초 뒤에 지우기를 시도해요.</string>    <string name="home_add_short">추가</string>
+    <string name="copied_other">복사했어요. 30초 뒤에 지우기를 시도해요.</string>
+    <string name="home_add_short">추가</string>
     <string name="home_group_favorite">즐겨찾기 %1$d</string>
     <string name="home_group_recent">최근 7일 동안 쓴 것 %1$d</string>
     <string name="home_group_rest">나머지 %1$d</string>
@@ -482,4 +483,18 @@
     <string name="autofill_others_warning">저장된 주소가 %1$s 와 달라요. 가짜 사이트가 아닌지 꼭 확인하고 고르세요.</string>
     <string name="autofill_setting_title">자동 채우기</string>
     <string name="autofill_setting_on">켜져 있어요. 다른 앱 로그인 칸에 \'금고냥으로 채우기\'가 떠요.</string>
-    <string name="autofill_setting_off">꺼져 있어요. 누르면 폰 설정에서 금고냥을 고를 수 있어요.</string></resources>
+    <string name="autofill_setting_off">꺼져 있어요. 누르면 폰 설정에서 금고냥을 고를 수 있어요.</string>
+    <string name="passkey_title">금고냥 패스키</string>
+    <string name="passkey_bio_title">금고냥 열기</string>
+    <string name="passkey_create_entry">패스키를 금고에 저장해요</string>
+    <string name="passkey_open_action">금고냥 열고 패스키 보기</string>
+    <string name="passkey_unlock_body">지문이나 금고 비밀번호로 열어 주세요. 끝나면 금고는 바로 다시 잠겨요.</string>
+    <string name="passkey_save">패스키 저장하기</string>
+    <string name="passkey_save_body">%1$s 사이트의 %2$s 계정 패스키를 금고에 저장할까요?</string>
+    <string name="passkey_save_note">패스키는 비밀번호 대신 쓰는 열쇠예요. 이 사이트에서만 쓸 수 있고, 금고 백업 파일에도 함께 들어가요.</string>
+    <string name="passkey_refused">이 요청은 받을 수 없어요. 금고냥 패스키는 크롬, 삼성 인터넷 같은 브라우저의 https 사이트에서만 쓸 수 있어요.</string>
+    <string name="passkey_exists">이 사이트에는 이 계정의 패스키가 이미 금고에 있어요.</string>
+    <string name="passkey_failed">처리하지 못했어요. 사이트에서 다시 시도해 주세요.</string>
+    <string name="item_passkey">패스키</string>
+    <string name="item_passkey_value">%1$s 에서 쓸 수 있어요</string>
+</resources>
