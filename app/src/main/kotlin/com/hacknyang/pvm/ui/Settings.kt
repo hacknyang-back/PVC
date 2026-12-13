@@ -31,7 +31,7 @@ import java.util.Date
  * name when asked. The mark is a shape as well as a colour (tick, warning, question).
  */
 @Composable
-private fun StatusRow(ok: Boolean?, text: String, detail: String?, showDetail: Boolean, first: Boolean = false) {
+internal fun StatusRow(ok: Boolean?, text: String, detail: String?, showDetail: Boolean, first: Boolean = false) {
     val (icon, tint) = when (ok) {
         true -> LineIcons.Check to Brand.Good
         false -> LineIcons.Alert to MaterialTheme.colorScheme.error
@@ -129,6 +129,9 @@ internal fun SettingsScreen(model: AppModel, status: SecurityStatus) {
         }
         LinkButton(stringResource(if (showDetail) R.string.status_detail_hide else R.string.status_detail_show)) { showDetail = !showDetail }
         Text(stringResource(R.string.status_note), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 6.dp))
+        SeriesCard {
+            SeriesRow(LineIcons.Shield, stringResource(R.string.guard_title), detail = stringResource(R.string.guard_entry_line), first = true, enabled = !model.busy, chevron = true) { model.openGuard() }
+        }
         SeriesCard(title = stringResource(R.string.settings_lock)) {
             ActionRow(LineIcons.Key, stringResource(R.string.change_action), model, first = true) { model.openChangePassword() }
             if (home.bioOn) {

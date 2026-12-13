@@ -211,10 +211,10 @@ private fun ItemRow(model: AppModel, item: VaultItem, first: Boolean) {
                 val label = stringResource(R.string.home_copy_password_label, item.title)
                 OutlinedButton(
                     onClick = { model.copy(item, CopyWhat.PASSWORD) },
-                    modifier = Modifier.padding(end = 12.dp).heightIn(min = 48.dp).semantics { contentDescription = label },
+                    modifier = Modifier.padding(end = 10.dp).heightIn(min = 34.dp).semantics { contentDescription = label },
                     shape = RoundedCornerShape(50),
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)),
-                    contentPadding = PaddingValues(horizontal = 14.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                 ) {
                     Icon(LineIcons.Copy, null, Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
@@ -279,7 +279,7 @@ internal fun HomeScreen(model: AppModel, summary: HomeSummary) {
                         selected = model.filter == filter,
                         onClick = { model.filter = filter },
                         label = { Text(stringResource(label), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold) },
-                        modifier = Modifier.heightIn(min = 44.dp),
+                        modifier = Modifier.heightIn(min = 34.dp),
                         shape = RoundedCornerShape(50),
                         colors = FilterChipDefaults.filterChipColors(
                             containerColor = MaterialTheme.colorScheme.surface,
@@ -761,7 +761,6 @@ private fun Monogram(item: VaultItem) {
 @Composable
 private fun EmptyHome() {
     Column(Modifier.fillMaxWidth().padding(top = 32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Mascot(96.dp)
         Text(stringResource(R.string.home_empty), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
     }
 }

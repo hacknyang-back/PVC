@@ -34,19 +34,21 @@ object Brand {
     val Night = Color(0xFF111827)
     val NightRaised = Color(0xFF1C2537)
 
-    /** The accent as light: eyes, glow, accents on the dark band. */
-    val Accent = Color(0xFFFFA01E)
+    /**
+     * The working colour is a calm trust blue, as most security apps use (HackNyang, 2026-12-13: orange
+     * everywhere read as childish). Light blue on the dark band; [AccentDeep] is ink on white, 7:1.
+     */
+    val Accent = Color(0xFF60A5FA)
+    val AccentDeep = Color(0xFF1D4ED8)
+    val AccentMist = Color(0xFFEEF4FF)
 
-    /** The accent as ink on white: buttons and links. 4.5:1 against white. */
-    /** The underside of amber shapes: the padlock body. */
-    val AccentShade = Color(0xFFE07E00)
-    val AccentDeep = Color(0xFFC45800)
-    val AccentMist = Color(0xFFFFF3E8)
+    /** The series mark only: the orange of the cat's padlock, "PVC" and the paw. Nowhere else. */
+    val Mark = Color(0xFFFFA01E)
 
     val Ink = Color(0xFF1A2030)
     val Slate = Color(0xFF5F6778)
-    val Line = Color(0xFFE6E8EF)
-    val Page = Color(0xFFF5F6FA)
+    val Line = Color(0xFFE8EBF1)
+    val Page = Color(0xFFF4F6F9)
     val Card = Color.White
 
     val Danger = Color(0xFFC62F2F)

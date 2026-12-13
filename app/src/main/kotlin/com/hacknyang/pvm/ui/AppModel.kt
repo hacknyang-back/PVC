@@ -148,6 +148,7 @@ sealed interface Screen {
     data object Damaged : Screen
     class Home(val summary: HomeSummary) : Screen
     class Settings(val status: SecurityStatus) : Screen
+    class Guard(val status: SecurityStatus, val record: GuardRecord?, val appVersion: String) : Screen
 
     /** First step of "change the vault password": the current one. */
     data object CurrentPassword : Screen
@@ -680,6 +681,18 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         private set
 
     fun openSettings() = work { show(settings()) }
+
+    /** "금고냥은 이렇게 지켜요": the same live status, plus the shipped verification record. */
+    fun openGuard() = work {
+        val status = settings().status
+        val app = getApplication<Application>()
+        val version = try {
+            app.packageManager.getPackageInfo(app.packageName, 0).versionName ?: "?"
+        } catch (e: Exception) {
+            "?"
+        }
+        show(Screen.Guard(status, GuardRecord.load(app), version))
+    }
 
     /** Worker thread. Reads the state as the system reports it; nothing is guessed. */
     private fun settings(): Screen.Settings {

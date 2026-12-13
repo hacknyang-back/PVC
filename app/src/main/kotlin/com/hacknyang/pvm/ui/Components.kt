@@ -86,7 +86,7 @@ private val Light = lightColorScheme(
     primary = Brand.AccentDeep,
     onPrimary = Color.White,
     primaryContainer = Brand.AccentMist,
-    onPrimaryContainer = Color(0xFF5A2600),
+    onPrimaryContainer = Color(0xFF1E3A8A),
     secondaryContainer = Color(0xFFEEF0F5),
     onSecondaryContainer = Brand.Ink,
     background = Brand.Page,
@@ -106,8 +106,8 @@ private val Light = lightColorScheme(
 private val Dark = darkColorScheme(
     primary = Brand.Accent,
     onPrimary = Brand.Night,
-    primaryContainer = Color(0xFF3A2210),
-    onPrimaryContainer = Color(0xFFFFDDBF),
+    primaryContainer = Color(0xFF16284A),
+    onPrimaryContainer = Color(0xFFD6E4FF),
     secondaryContainer = Color(0xFF232C40),
     onSecondaryContainer = Color(0xFFE8EBF2),
     background = Color(0xFF0C111C),
@@ -131,11 +131,11 @@ fun PvmTheme(content: @Composable () -> Unit) {
     // Korean reads badly when a line breaks inside a word: break between phrases where the system can.
     val korean = LineBreak.Paragraph.copy(wordBreak = LineBreak.WordBreak.Phrase)
     val type = base.copy(
-        bodyLarge = base.bodyLarge.copy(fontSize = 17.sp, lineHeight = 26.sp, lineBreak = korean),
-        bodyMedium = base.bodyMedium.copy(fontSize = 15.sp, lineHeight = 22.sp, lineBreak = korean),
-        labelLarge = base.labelLarge.copy(fontSize = 17.sp, fontWeight = FontWeight.SemiBold),
-        titleMedium = base.titleMedium.copy(fontSize = 17.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold, lineBreak = korean),
-        titleLarge = base.titleLarge.copy(fontSize = 21.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold, lineBreak = korean),
+        bodyLarge = base.bodyLarge.copy(fontSize = 16.sp, lineHeight = 24.sp, lineBreak = korean),
+        bodyMedium = base.bodyMedium.copy(fontSize = 14.sp, lineHeight = 20.sp, lineBreak = korean),
+        labelLarge = base.labelLarge.copy(fontSize = 16.sp, fontWeight = FontWeight.SemiBold),
+        titleMedium = base.titleMedium.copy(fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold, lineBreak = korean),
+        titleLarge = base.titleLarge.copy(fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.Bold, lineBreak = korean),
         headlineSmall = base.headlineSmall.copy(fontSize = 23.sp, lineHeight = 30.sp, fontWeight = FontWeight.ExtraBold, lineBreak = korean),
     )
     MaterialTheme(colorScheme = if (isSystemInDarkTheme()) Dark else Light, typography = type, content = content)
@@ -144,8 +144,8 @@ fun PvmTheme(content: @Composable () -> Unit) {
 /** The dark band at the top of every page, as on the HackNyang series cards. */
 @Composable
 fun HeaderBand(content: @Composable ColumnScope.() -> Unit) {
-    Surface(color = Brand.Night, contentColor = Color.White, shape = RoundedCornerShape(bottomStart = 26.dp, bottomEnd = 26.dp), modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.statusBarsPadding().padding(start = 20.dp, end = 12.dp, top = 10.dp, bottom = 18.dp), content = content)
+    Surface(color = Brand.Night, contentColor = Color.White, shape = RoundedCornerShape(bottomStart = 20.dp, bottomEnd = 20.dp), modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.statusBarsPadding().padding(start = 18.dp, end = 10.dp, top = 8.dp, bottom = 14.dp), content = content)
     }
 }
 
@@ -159,12 +159,12 @@ fun BrandLine(mascot: Dp = 56.dp, trailing: @Composable () -> Unit = {}) {
             Text(
                 buildAnnotatedString {
                     withStyle(SpanStyle(color = Color.White)) { append("HackNyang ") }
-                    withStyle(SpanStyle(color = Brand.Accent)) { append("PVC") }
+                    withStyle(SpanStyle(color = Brand.Mark)) { append("PVC") }
                 },
                 fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1,
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Paw(16.dp, Brand.Accent)
+                Paw(16.dp, Brand.Mark)
                 Spacer(Modifier.width(5.dp))
                 Text(stringResource(R.string.brand_product), fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 1)
             }
@@ -177,8 +177,8 @@ fun BrandLine(mascot: Dp = 56.dp, trailing: @Composable () -> Unit = {}) {
 /** The series' outlined pill tag, in the accent colour. */
 @Composable
 fun BrandPill(text: String) {
-    Surface(shape = RoundedCornerShape(50), color = Color.Transparent, border = BorderStroke(1.5.dp, Brand.Accent)) {
-        Text(text, Modifier.padding(horizontal = 12.dp, vertical = 5.dp), color = Brand.Accent, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+    Surface(shape = RoundedCornerShape(50), color = Color.Transparent, border = BorderStroke(1.dp, Brand.Accent.copy(alpha = 0.7f))) {
+        Text(text, Modifier.padding(horizontal = 10.dp, vertical = 4.dp), color = Brand.Accent, fontSize = 13.sp, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -215,8 +215,8 @@ fun Page(
                 if (busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 26.dp), color = Brand.Accent, trackColor = Color.Transparent)
             }
             Column(
-                Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
+                Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Spacer(Modifier.height(6.dp))
                 content()
@@ -225,7 +225,7 @@ fun Page(
                 // With the keyboard up there is too little room to pin the buttons: they scroll with the page.
                 if (keyboardUp) Column(Modifier.padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp), content = bottom)
             }
-            if (!keyboardUp) Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp), content = bottom)
+            if (!keyboardUp) Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = bottom)
         }
     }
 }
@@ -246,15 +246,16 @@ fun BandAction(text: String, icon: ImageVector, enabled: Boolean = true, onClick
  */
 @Composable
 fun SeriesCard(modifier: Modifier = Modifier, title: String? = null, content: @Composable ColumnScope.() -> Unit) {
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (title != null) {
-            Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 6.dp).semantics { heading() })
+            Text(title, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp).semantics { heading() })
         }
+        // Flat white with a hairline: quiet, like the grouped lists of professional apps.
         Surface(
-            shape = RoundedCornerShape(18.dp),
+            shape = RoundedCornerShape(12.dp),
             color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)),
-            modifier = Modifier.fillMaxWidth().shadow(10.dp, RoundedCornerShape(18.dp), ambientColor = Brand.Accent.copy(alpha = 0.35f), spotColor = Brand.Accent.copy(alpha = 0.22f)),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            modifier = Modifier.fillMaxWidth(),
         ) {
             Column(content = content)
         }
@@ -277,23 +278,23 @@ fun SeriesRow(
     onClick: (() -> Unit)? = null,
 ) {
     Column {
-        if (!first) HorizontalDivider(Modifier.padding(start = if (icon != null) 68.dp else 18.dp), thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
+        if (!first) HorizontalDivider(Modifier.padding(start = if (icon != null) 58.dp else 14.dp), thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
         Row(
             Modifier
                 .fillMaxWidth()
-                .heightIn(min = 64.dp)
+                .heightIn(min = 52.dp)
                 .then(if (onClick != null) Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick) else Modifier)
-                .padding(horizontal = 18.dp, vertical = 12.dp),
+                .padding(horizontal = 14.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (icon != null) {
                 // The icon sits in a soft tile of its own colour, as on the series cards.
-                Box(Modifier.size(36.dp).background(tint.copy(alpha = 0.12f), RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
-                    Icon(icon, null, Modifier.size(22.dp), tint = if (enabled) tint else tint.copy(alpha = 0.4f))
+                Box(Modifier.size(30.dp).background(tint.copy(alpha = 0.10f), RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
+                    Icon(icon, null, Modifier.size(18.dp), tint = if (enabled) tint else tint.copy(alpha = 0.4f))
                 }
                 Spacer(Modifier.width(14.dp))
             }
-            Column(Modifier.weight(1f)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 Text(title, style = MaterialTheme.typography.titleMedium, color = if (enabled) titleColor else titleColor.copy(alpha = 0.4f))
                 if (detail != null) Text(detail, style = MaterialTheme.typography.bodyMedium, color = detailColor)
             }
@@ -308,11 +309,11 @@ fun Body(text: String) = Text(text, style = MaterialTheme.typography.bodyLarge)
 
 @Composable
 private fun Note(text: String, icon: ImageVector, fill: Color, ink: Color, mark: Color) {
-    Surface(color = fill, shape = RoundedCornerShape(14.dp)) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp)) {
-            Icon(icon, null, Modifier.padding(top = 2.dp).size(22.dp), tint = mark)
-            Spacer(Modifier.width(12.dp))
-            Text(text, color = ink, style = MaterialTheme.typography.bodyLarge)
+    Surface(color = fill, shape = RoundedCornerShape(10.dp)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 11.dp)) {
+            Icon(icon, null, Modifier.padding(top = 1.dp).size(18.dp), tint = mark)
+            Spacer(Modifier.width(10.dp))
+            Text(text, color = ink, style = MaterialTheme.typography.bodyMedium)
         }
     }
 }
@@ -323,12 +324,12 @@ fun Warning(text: String) = Note(text, LineIcons.Alert, MaterialTheme.colorSchem
 @Composable
 fun Info(text: String) = Note(text, LineIcons.Info, MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer, MaterialTheme.colorScheme.primary)
 
-private val ButtonShape = RoundedCornerShape(16.dp)
+private val ButtonShape = RoundedCornerShape(12.dp)
 
 @Composable
 fun BigButton(text: String, enabled: Boolean = true, onClick: () -> Unit) {
-    Button(onClick, Modifier.fillMaxWidth().heightIn(min = 58.dp), enabled = enabled, shape = ButtonShape) {
-        Text(text, textAlign = TextAlign.Center, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+    Button(onClick, Modifier.fillMaxWidth().heightIn(min = 52.dp), enabled = enabled, shape = ButtonShape) {
+        Text(text, textAlign = TextAlign.Center, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -336,7 +337,7 @@ fun BigButton(text: String, enabled: Boolean = true, onClick: () -> Unit) {
 fun QuietButton(text: String, enabled: Boolean = true, onClick: () -> Unit) {
     OutlinedButton(
         onClick,
-        Modifier.fillMaxWidth().heightIn(min = 56.dp),
+        Modifier.fillMaxWidth().heightIn(min = 50.dp),
         enabled = enabled,
         shape = ButtonShape,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
@@ -376,7 +377,7 @@ fun NumberPad(enabled: Boolean, onDigit: (Char) -> Unit, onDelete: () -> Unit) {
             PadKey("0", enabled, Modifier.weight(1f)) { onDigit('0') }
             Surface(
                 onClick = onDelete,
-                modifier = Modifier.weight(1f).height(60.dp).semantics { contentDescription = deleteLabel },
+                modifier = Modifier.weight(1f).height(54.dp).semantics { contentDescription = deleteLabel },
                 enabled = enabled,
                 shape = RoundedCornerShape(14.dp),
                 color = MaterialTheme.colorScheme.surfaceVariant,
@@ -394,15 +395,14 @@ fun NumberPad(enabled: Boolean, onDigit: (Char) -> Unit, onDelete: () -> Unit) {
 private fun PadKey(label: String, enabled: Boolean, modifier: Modifier, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
-        modifier = modifier.height(60.dp),
+        modifier = modifier.height(54.dp),
         enabled = enabled,
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(10.dp),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        shadowElevation = 1.dp,
     ) {
         Box(contentAlignment = Alignment.Center) {
-            Text(label, fontSize = 26.sp, fontWeight = FontWeight.SemiBold, color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f))
+            Text(label, fontSize = 24.sp, fontWeight = FontWeight.Medium, color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f))
         }
     }
 }

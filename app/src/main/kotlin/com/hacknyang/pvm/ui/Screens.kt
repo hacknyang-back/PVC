@@ -70,6 +70,7 @@ fun App(model: AppModel) {
         }
         is Screen.Home -> HomeScreen(model, screen.summary)
         is Screen.Settings -> SettingsScreen(model, screen.status)
+        is Screen.Guard -> GuardScreen(model, screen.status, screen.record, screen.appVersion)
         Screen.CurrentPassword -> CurrentPasswordScreen(model, remainingSeconds(model.waitUntilElapsed)) { WaitBox(it) }
         is Screen.ItemView -> ItemViewScreen(model, screen.item)
         is Screen.ItemEdit -> ItemEditScreen(model, screen)
@@ -440,7 +441,6 @@ private fun FinishScreen(model: AppModel) {
         header = setupHeader(model, stringResource(R.string.finish_title), 4),
         bottom = { BigButton(stringResource(R.string.finish_go), enabled = !model.busy) { model.finishOnboarding() } },
     ) {
-        GuardianMascot()
         KeyCard()
         Info(stringResource(R.string.finish_backup))
     }
@@ -552,7 +552,6 @@ private fun LockedScreen(model: AppModel, screen: Screen.Locked) {
             LinkButton(stringResource(R.string.lock_forgot), enabled = !model.busy) { model.openRecoveryEntry() }
         },
     ) {
-        if (wait == 0L && model.notice == null) GuardianMascot()
         if (wait > 0) WaitBox(wait)
         NoticeBox(model)
     }
@@ -565,15 +564,6 @@ private fun HeroHeader(title: String, subtitle: String?) {
     Spacer(Modifier.height(22.dp))
     Text(title, style = MaterialTheme.typography.headlineSmall, color = Color.White, modifier = Modifier.semantics { heading() })
     if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodyLarge, color = Color.White.copy(alpha = 0.72f))
-}
-
-/** The one large picture of the app: the cat on guard, with a soft ring of the accent behind it. */
-@Composable
-private fun GuardianMascot() {
-    Box(Modifier.fillMaxWidth().padding(top = 28.dp, bottom = 8.dp), contentAlignment = Alignment.Center) {
-        Box(Modifier.size(176.dp).background(Brush.radialGradient(listOf(Brand.Accent.copy(alpha = 0.22f), Color.Transparent)), CircleShape))
-        Mascot(132.dp)
-    }
 }
 
 @Composable

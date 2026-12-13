@@ -1,0 +1,105 @@
+{
+  "_note": "공개용 검증 기록의 원본. TEST_MATRIX.md에서 옮긴다. 실행하지 않은 것은 ok로 적지 않는다. scripts/make-security-status.ps1이 테스트 개수와 커밋을 채워 app/src/main/assets/security_status.json을 만든다.",
+  "checked_on": "2026-12-13",
+  "claims": {
+    "device_binding_strongbox": "ok",
+    "screen_capture_block": "ok",
+    "lock_on_leave": "pending",
+    "fingerprint_strong": "ok",
+    "keepassdx_opens_backup": "ok",
+    "smart_switch_block": "blocked"
+  },
+  "areas": [
+    {
+      "title": "암호화",
+      "status": "ok",
+      "what": "표준 시험 값으로 암호 계산이 맞는지, 파일을 한 글자만 바꿔도 열리지 않는지",
+      "how": "PC 자동 테스트, Galaxy S24+에서 다시 실행",
+      "pending": ""
+    },
+    {
+      "title": "잠금과 비밀번호",
+      "status": "ok",
+      "what": "쉬운 비밀번호 거부, 틀리면 기다리게 하기, 강제 종료해도 기다림 유지",
+      "how": "PC 자동 테스트, Galaxy S24+",
+      "pending": "재부팅 뒤 기다림 유지"
+    },
+    {
+      "title": "폰 보안 칩",
+      "status": "ok",
+      "what": "금고 비밀번호가 보안 칩의 열쇠와 묶이는지, 비밀번호만으로는 안 열리는지, 재부팅·앱 업데이트 뒤에도 유지되는지",
+      "how": "Galaxy S24+ (보안 칩 StrongBox)",
+      "pending": "보안 칩이 없는 폰, 잠금 화면 방식을 바꾼 뒤"
+    },
+    {
+      "title": "지문",
+      "status": "ok",
+      "what": "지문 없이는 지문용 열쇠를 못 씀, 새 지문을 등록하면 지문 열기가 꺼지고 비밀번호로 다시 켬",
+      "how": "Galaxy S24+",
+      "pending": ""
+    },
+    {
+      "title": "정보가 새는 길",
+      "status": "pending",
+      "what": "화면 캡처 막힘, 키보드 학습 막힘, 복사 30초 뒤 지우기 시도",
+      "how": "Galaxy S24+ (일부는 사용자 확인)",
+      "pending": "다른 앱과 주고받는 길 전체 점검, 키보드 앱의 클립보드 기록"
+    },
+    {
+      "title": "인터넷",
+      "status": "ok",
+      "what": "설치된 앱에 인터넷 권한이 없음",
+      "how": "PC에서 앱 파일 검사, Galaxy S24+에서 설치된 권한 확인",
+      "pending": ""
+    },
+    {
+      "title": "저장과 손상 대비",
+      "status": "ok",
+      "what": "저장 중 어느 단계에서 끊겨도 금고가 열림",
+      "how": "PC 자동 테스트 (끊김을 일부러 만들어 봄)",
+      "pending": "실제 전원 끊김"
+    },
+    {
+      "title": "백업",
+      "status": "ok",
+      "what": "백업 파일을 PC의 KeePassXC와 폰의 KeePassDX가 복구 암호로 엶, 저장한 파일을 다시 읽어 같은지 비교",
+      "how": "PC, Galaxy S24+",
+      "pending": "USB와 클라우드 저장 위치"
+    },
+    {
+      "title": "복구",
+      "status": "ok",
+      "what": "백업 파일과 복구 카드로 새 비밀번호를 정해 되살림, 복구 연습, 이전 금고로 되돌리기",
+      "how": "PC 자동 테스트, 에뮬레이터",
+      "pending": "Galaxy S24+에서 복구 연습"
+    },
+    {
+      "title": "이상한 파일 막기",
+      "status": "ok",
+      "what": "망가지거나 일부러 꾸민 금고 파일·백업 파일을 거부",
+      "how": "PC 자동 테스트 (변형 입력 6만 건)",
+      "pending": "폰의 XML 읽기 부품에서 다시 확인"
+    },
+    {
+      "title": "기기 이전",
+      "status": "blocked",
+      "what": "스마트 스위치로 다른 폰에 금고가 넘어가지 않는지",
+      "how": "",
+      "pending": "갤럭시 2대가 필요해 아직 못 함"
+    },
+    {
+      "title": "사용한 부품",
+      "status": "pending",
+      "what": "KeePass 부품의 빈틈을 찾아 금고냥이 직접 보완",
+      "how": "코드 검토",
+      "pending": "부품 취약점 자동 검사"
+    }
+  ],
+  "fixed": [
+    "백업 파일 끝부분이 바뀐 것을 KeePass 부품이 못 잡던 문제를 찾아, 금고냥이 직접 확인하도록 고쳤어요.",
+    "KeePass 부품이 따로 갖고 있던 비밀번호 계산을 검증된 라이브러리로 바꿨어요.",
+    "이상하게 꾸민 백업 파일을 읽을 때 생길 수 있는 문제를 미리 거부하도록 고쳤어요.",
+    "비밀번호가 실제로 바뀐 기록만 남기도록 백업 가져오기를 고쳤어요.",
+    "열기 전에도 금고 파일 손상을 알아챌 수 있게 고쳤어요."
+  ]
+}
